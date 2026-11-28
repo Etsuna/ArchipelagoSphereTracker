@@ -10,7 +10,7 @@ public static class PreparationDiscord
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> BoardGates = new();
     private static readonly MemoryCache CreationChoices = new(new MemoryCacheOptions { SizeLimit = 256 });
-    private sealed record CreationChoice(ulong Guild, ulong Channel, ulong User, string? Title, string? WebHost, string? Hours,
+    private sealed record CreationChoice(ulong Guild, ulong Channel, ulong User, string? Title, string? WebHost,
         bool? TrackInThread = null, ulong? PreparationChannel = null);
     private static int _subscribed;
     private static int _schedulerStarted;
@@ -54,6 +54,7 @@ public static class PreparationDiscord
             PreparationService.Instance.Removed += ClearBoardAsync;
             PreparationService.Instance.RegistrationsClosed += RemindAfterCloseAsync;
             PreparationService.Instance.EveryoneReady += NotifyManagersAsync;
+            PreparationService.Instance.ScheduleChanged += AnnounceScheduleAsync;
         }
     }
 
@@ -83,7 +84,6 @@ public static class PreparationDiscord
             (Resource.PrepClose,"close"), (Resource.PrepReopen,"reopen"), (Resource.PrepTest,"test"),
             (Resource.PrepGenerate,"generate"), (Resource.PrepCancel,"cancel"), (Text("PrepRemind"),"remind"),
             (Text("PrepRetryDelivery"),"deliver"),
-            (Text("PrepTimer"),"schedule"),
             (Text("PrepFinishHostingManually"),"manual-delivery"),
             (Resource.PrepInvite,"invite"), (Resource.PrepRemove,"remove") })
             action.AddChoice(label, value);
@@ -93,7 +93,6 @@ public static class PreparationDiscord
             .AddOption(Resource.PrepOptionFile, ApplicationCommandOptionType.Attachment, Resource.PrepFileDescription, isRequired:false)
             .AddOption(Resource.PrepOptionUser, ApplicationCommandOptionType.User, Resource.PrepUserDescription, isRequired:false)
             .AddOption(Resource.PrepOptionYamlName, ApplicationCommandOptionType.String, Resource.PrepYamlNameDescription, isRequired:false)
-            .AddOption(Text("PrepOptionHours"), ApplicationCommandOptionType.Integer, Text("PrepTimerHelp"), isRequired:false, minValue:0, maxValue:720)
             .AddOption(new SlashCommandOptionBuilder().WithName("channel").WithDescription(Text("PrepExistingRoom"))
                 .WithType(ApplicationCommandOptionType.Channel).AddChannelType(ChannelType.Text))
             .AddOption(new SlashCommandOptionBuilder().WithName("tracking").WithDescription(Text("PrepTrackingDestination"))
@@ -121,7 +120,6 @@ public static class PreparationDiscord
         var title = Value(Resource.PrepOptionName) as string;
         var target = Value("channel") as IChannel;
         var webHost = Value("webhost") as string;
-        var timer = Value(Text("PrepOptionHours"))?.ToString();
         bool? trackInThread = Value("tracking") is string tracking ? tracking == "Thread" : null;
         var action = Value(Resource.PrepOptionAction) as string;
         if (action == null)
@@ -133,14 +131,14 @@ public static class PreparationDiscord
         }
         if (action == "create")
         {
-            var choice = new CreationChoice(guild, channel, command.User.Id, title, webHost, timer, trackInThread);
+            var choice = new CreationChoice(guild, channel, command.User.Id, title, webHost, trackInThread);
             if (target == null)
                 await ShowDestinationChoiceAsync(command, choice);
             else
                 await ContinueCreationAsync(command, choice with { PreparationChannel = target.Id });
             return;
         }
-        if (await TryPromptForWebHostSessionAsync(command, guild, channel, action, hours:timer)) return;
+        if (await TryPromptForWebHostSessionAsync(command, guild, channel, action)) return;
         await command.DeferAsync(ephemeral:true);
         try
         {
@@ -148,12 +146,6 @@ public static class PreparationDiscord
             if (action == "upload" && attachment != null)
             {
                 message = await UploadAttachmentAsync(guild.ToString(), channel.ToString(), command.User as IGuildUser, attachment);
-            }
-            else if (action == "schedule")
-            {
-                var hours = PreparationService.ParseTimerHours(Value(Text("PrepOptionHours"))?.ToString()) ?? throw new PreparationException(Text("PrepTimerInvalid"));
-                await PreparationService.Instance.ScheduleAsync(guild.ToString(),channel.ToString(),command.User.Id.ToString(),hours);
-                message = Resource.PrepSaved;
             }
             else if (action == "remove")
             {
@@ -187,7 +179,7 @@ public static class PreparationDiscord
         if (component.Data.CustomId == "astprep-create")
         {
             if (component.GuildId is { } guild && component.ChannelId is { } sourceChannel)
-                await ShowDestinationChoiceAsync(component, new(guild, sourceChannel, component.User.Id, null, null, null));
+                await ShowDestinationChoiceAsync(component, new(guild, sourceChannel, component.User.Id, null, null));
             return;
         }
         if (component.Data.CustomId.StartsWith("astprep-tracking:", StringComparison.Ordinal))
@@ -204,17 +196,6 @@ public static class PreparationDiscord
         if (parts.Length != 3 || parts[0] != "astprep" || !Guid.TryParseExact(parts[1], "N", out _)) return;
         if (component.GuildId is { } hostGuild && component.ChannelId is { } hostChannel &&
             await TryPromptForWebHostSessionAsync(component, hostGuild, hostChannel, parts[2], expectedRoom:parts[1])) return;
-        if (parts[2] == "schedule")
-        {
-            if (component.GuildId is not { } guild || component.ChannelId is not { } channel ||
-                await AuthorizeAsync(guild,channel,component.User) == null ||
-                !await PreparationService.Instance.CanManageAsync(guild.ToString(),channel.ToString(),component.User.Id.ToString()) ||
-                (await PreparationService.Instance.GetAsync(guild.ToString(),channel.ToString()))?.Id != parts[1])
-            { await component.RespondAsync(AstAuthorizationService.DeniedMessage, ephemeral:true); return; }
-            await component.RespondWithModalAsync(new ModalBuilder().WithTitle(Text("PrepTimer")).WithCustomId("astprep-timer:"+parts[1])
-                .AddTextInput(Text("PrepTimerHours"),"hours",TextInputStyle.Short,placeholder:"72",required:true,maxLength:3).Build());
-            return;
-        }
         await component.DeferAsync(ephemeral:true);
         try
         {
@@ -315,7 +296,6 @@ public static class PreparationDiscord
             var modal = new ModalBuilder().WithTitle(Resource.PrepTitle)
                 .WithCustomId($"astprep-modal:{target}:{(trackInThread ? "Thread" : "Channel")}")
                 .AddTextInput(Resource.PrepName, "name", TextInputStyle.Short, maxLength:80, required:true)
-                .AddTextInput(Text("PrepTimerHours"),"hours",TextInputStyle.Short,placeholder:"72",maxLength:3,required:false,value:choice.Hours)
                 .AddTextInput(Text("PrepWebHost"),"webhost",TextInputStyle.Short,placeholder:"https://archipelago.gg",maxLength:250,required:false,value:choice.WebHost);
             await interaction.RespondWithModalAsync(modal.Build());
             return;
@@ -324,7 +304,7 @@ public static class PreparationDiscord
         try
         {
             var room = await CreateAsync(choice.Guild.ToString(), target.ToString(), interaction.User as IGuildUser,
-                choice.Title, PreparationService.ParseTimerHours(choice.Hours), choice.WebHost, trackInThread);
+                choice.Title, null, choice.WebHost, trackInThread);
             await interaction.FollowupAsync(string.Format(Resource.PrepCreated, room.ChannelId), ephemeral:true, allowedMentions:AllowedMentions.None);
         }
         catch (PreparationException error)
@@ -338,9 +318,9 @@ public static class PreparationDiscord
     }
 
     private static async Task<bool> TryPromptForWebHostSessionAsync(IDiscordInteraction interaction, ulong guild, ulong channel,
-        string action, string? expectedRoom = null, string? hours = null)
+        string action, string? expectedRoom = null)
     {
-        if (action is not ("generate" or "schedule" or "deliver") || (action == "schedule" && hours == "0")) return false;
+        if (action is not ("generate" or "deliver")) return false;
         var service = PreparationService.Instance;
         var room = await service.GetAsync(guild.ToString(), channel.ToString());
         if (room is not { NeedsWebHostSession: true } || (expectedRoom != null && room.Id != expectedRoom)) return false;
@@ -355,7 +335,7 @@ public static class PreparationDiscord
 
         var components = new ComponentBuilder()
             .WithButton(Resource.PrepWebHostSessionLink, style:ButtonStyle.Link, url:PreparationWebHost.SessionPage(room.Hosting!.Origin))
-            .WithButton(Resource.PrepWebHostSessionEnter, $"astprep-webhost:{action}:{room.Id}:{hours}", ButtonStyle.Primary);
+            .WithButton(Resource.PrepWebHostSessionEnter, $"astprep-webhost:{action}:{room.Id}", ButtonStyle.Primary);
         await interaction.RespondAsync(Resource.PrepWebHostSessionPrompt, components:components.Build(), ephemeral:true);
         return true;
     }
@@ -363,7 +343,7 @@ public static class PreparationDiscord
     private static async Task OpenWebHostSessionModalAsync(SocketMessageComponent component)
     {
         var parts = component.Data.CustomId.Split(':');
-        if (parts.Length != 4 || parts[1] is not ("generate" or "schedule" or "deliver") ||
+        if (parts.Length != 3 || parts[1] is not ("generate" or "deliver") ||
             component.GuildId is not { } guild || component.ChannelId is not { } channel ||
             await AuthorizeAsync(guild, channel, component.User) == null ||
             (await PreparationService.Instance.GetAsync(guild.ToString(), channel.ToString())) is not { NeedsWebHostSession:true } room ||
@@ -373,28 +353,22 @@ public static class PreparationDiscord
             return;
         }
 
-        var settingTimer = parts[1] == "schedule";
         var modal = new ModalBuilder().WithTitle(Resource.PrepWebHostSessionLabel)
             .WithCustomId($"astprep-webhost:{parts[1]}:{room.Id}");
-        if (settingTimer)
-            modal.AddTextInput(Resource.PrepTimerHours, "hours", placeholder:"72", maxLength:3, required:true,
-                value:parts[3].Length > 0 ? parts[3] : null);
-        modal.AddTextInput(Resource.PrepWebHostSessionLabel, "webhost-user-id", maxLength:36, required:!settingTimer);
+        modal.AddTextInput(Resource.PrepWebHostSessionLabel, "webhost-user-id", maxLength:36, required:true);
         await component.RespondWithModalAsync(modal.Build());
     }
 
     public static async Task HandleModalAsync(SocketModal modal)
     {
         if (modal.Data.CustomId != "astprep-modal" && !modal.Data.CustomId.StartsWith("astprep-modal:",StringComparison.Ordinal) &&
-            !modal.Data.CustomId.StartsWith("astprep-timer:",StringComparison.Ordinal) &&
             !modal.Data.CustomId.StartsWith("astprep-webhost:",StringComparison.Ordinal)) return;
         await modal.DeferAsync(ephemeral:true);
         try
         {
-            var settingTimer = modal.Data.CustomId.StartsWith("astprep-timer:",StringComparison.Ordinal);
             var webHostModal = modal.Data.CustomId.StartsWith("astprep-webhost:",StringComparison.Ordinal);
             if (modal.GuildId is not { } guild || modal.ChannelId is not { } channel ||
-                await AuthorizeAsync(guild, channel, modal.User, creating:!settingTimer && !webHostModal) == null)
+                await AuthorizeAsync(guild, channel, modal.User, creating:!webHostModal) == null)
                 throw new PreparationException(AstAuthorizationService.DeniedMessage);
             string Value(string name) => modal.Data.Components.FirstOrDefault(field => field.CustomId == name)?.Value ?? string.Empty;
             if (webHostModal)
@@ -403,35 +377,18 @@ public static class PreparationDiscord
                 if (parts.Length != 3 || (await PreparationService.Instance.GetAsync(guild.ToString(), channel.ToString()))?.Id != parts[2])
                     throw new PreparationException(Resource.PrepNotFound);
                 string response;
-                if (parts[1] == "schedule")
-                {
-                    var hostedHours = PreparationService.ParseTimerHours(Value("hours")) ??
-                        throw new PreparationException(Text("PrepTimerInvalid"));
-                    await PreparationService.Instance.ScheduleAsync(guild.ToString(), channel.ToString(), modal.User.Id.ToString(),
-                        hostedHours, webHostUserId:Value("webhost-user-id"), expectedRoom:parts[2]);
-                    response = Resource.PrepSaved;
-                }
-                else if (parts[1] is "generate" or "deliver")
+                if (parts[1] is "generate" or "deliver")
                     response = await ExecuteAsync(guild.ToString(), channel.ToString(), modal.User as IGuildUser, parts[1],
                         webHostUserId:Value("webhost-user-id"), expectedRoom:parts[2]);
                 else throw new PreparationException(Resource.PrepInvalidSettings);
                 await modal.FollowupAsync(response, ephemeral:true, allowedMentions:AllowedMentions.None);
                 return;
             }
-            var hours = PreparationService.ParseTimerHours(Value("hours"));
-            if (settingTimer)
-            {
-                if ((await PreparationService.Instance.GetAsync(guild.ToString(),channel.ToString()))?.Id != modal.Data.CustomId[14..])
-                    throw new PreparationException(Resource.PrepNotFound);
-                await PreparationService.Instance.ScheduleAsync(guild.ToString(),channel.ToString(),modal.User.Id.ToString(),hours);
-                await modal.FollowupAsync(Resource.PrepSaved,ephemeral:true);
-                return;
-            }
             var destination = modal.Data.CustomId.Split(':');
             if (destination.Length != 3)
                 throw new PreparationException(Resource.AstSetupThisSessionExpiredOrDoesNotBelongToYou);
             var room = await CreateAsync(guild.ToString(), destination[1], modal.User as IGuildUser,
-                Value("name"), hours, Value("webhost"), destination[2] == "Thread");
+                Value("name"), null, Value("webhost"), destination[2] == "Thread");
             await modal.FollowupAsync(string.Format(Resource.PrepCreated, room.ChannelId), ephemeral:true);
         }
         catch (PreparationException error) { await modal.FollowupAsync(error.Message, ephemeral:true, allowedMentions:AllowedMentions.None); }
@@ -445,7 +402,7 @@ public static class PreparationDiscord
     }
 
     public static async Task<PreparationRoom> CreateAsync(string guild, string channelId, IGuildUser? owner, string title,
-        int? timerHours = null, string? webHost = null, bool trackInThread = false)
+        DateTimeOffset? timerDeadline = null, string? webHost = null, bool trackInThread = false)
     {
         if (!Declare.IsArchipelagoMode) throw new PreparationException(Resource.PrepArchOnly);
         if (owner == null || !ulong.TryParse(channelId, out var id) ||
@@ -459,7 +416,6 @@ public static class PreparationDiscord
         if (Declare.Client.GetGuild(channel.GuildId)?.CurrentUser is not { } bot || !CanPostBoard(bot, channel))
             throw new PreparationException(Resource.PrepChannelUnavailable);
         if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > 80) throw new PreparationException(Resource.PrepInvalidSettings);
-        if (timerHours is < 0 or > 720) throw new PreparationException(Text("PrepTimerInvalid"));
         var hostingOrigin = PreparationWebHost.ParseOrigin(webHost);
         if (hostingOrigin != null && !trackInThread &&
             await DatabaseCommands.CheckIfChannelExistsAsync(guild,channelId,"ChannelsAndUrlsTable"))
@@ -467,7 +423,7 @@ public static class PreparationDiscord
         await using var audit = await SecurityAuditScope.StartAsync(SecurityAuditSource.Discord, owner.Id.ToString(), guild, channelId, SecurityAuditAction.RoomAdd);
         var service = PreparationService.Instance;
         await service.CreateAsync(guild, channelId, channelId, owner.Id.ToString(), title, isPrivate:false,
-            timerHours:timerHours, webHost:webHost, trackInThread:trackInThread);
+            timerDeadline:timerDeadline, webHost:webHost, trackInThread:trackInThread);
         await UpdateBoardAsync(guild, channelId);
         audit.Succeed();
         return (await service.GetAsync(guild, channelId))!;
@@ -571,6 +527,17 @@ public static class PreparationDiscord
     public static async Task RemindAsync(string guild, string channel, string organizer)
     {
         await PreparationService.Instance.RemindAsync(guild, channel, organizer, users => SendRemindersAsync(channel,users));
+    }
+
+    private static async Task AnnounceScheduleAsync(PreparationRoom room, DateTimeOffset? previousDeadline)
+    {
+        var current = await PreparationService.Instance.GetAsync(room.GuildId, room.ChannelId);
+        if (current?.Id != room.Id || current.Schedule is not { State:"Scheduled" } schedule ||
+            schedule.Deadline != room.Schedule?.Deadline) return;
+        var message = string.Format(previousDeadline == null ? Resource.PrepTimerSetNotice : Resource.PrepTimerChangedNotice,
+            PreparationService.FormatTimerDeadline(schedule.Deadline), schedule.Deadline.ToUnixTimeSeconds());
+        var target = await ResolveMessageChannelAsync(room.ChannelId);
+        await target.SendMessageAsync(message, allowedMentions:AllowedMentions.None);
     }
 
     private static Task RemindAfterCloseAsync(PreparationRoom room)
@@ -679,7 +646,6 @@ public static class PreparationDiscord
             .WithButton(Resource.PrepPortal, Id("portal"), ButtonStyle.Secondary, row:1)
             .WithButton(Text("PrepRemind"), Id("remind"), ButtonStyle.Secondary, disabled:!room.CanEdit, row:1)
             .WithButton(Text("PrepRetryDelivery"), Id("deliver"), ButtonStyle.Secondary, disabled:room.State != PreparationState.Generated, row:1)
-            .WithButton(Text("PrepTimer"),Id("schedule"),ButtonStyle.Secondary,disabled:!room.CanEdit,row:1)
             .WithButton(room.State == PreparationState.Open ? Resource.PrepClose : Resource.PrepReopen, Id("close-toggle"), ButtonStyle.Secondary, disabled:!room.CanEdit, row:2)
             .WithButton(Resource.PrepTest, Id("test"), ButtonStyle.Secondary, disabled:!room.CanEdit || room.Files.Count == 0, row:2)
             .WithButton(Resource.PrepGenerate, Id("generate"), ButtonStyle.Success, disabled:!room.CanGenerate, row:2)

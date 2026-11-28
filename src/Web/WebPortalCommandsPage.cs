@@ -37,7 +37,8 @@ public static class WebPortalCommandsPage
           <option value=""Thread"">{T("PrepTrackInThread")}</option>
         </select></label>
         <label>{T("PrepWebHost")}<input type=""url"" name=""webhost"" placeholder=""https://archipelago.gg"" maxlength=""250"" /></label>
-        <label>{T("PrepTimerHours")}<input name=""hours"" type=""number"" min=""0"" max=""720"" step=""1"" placeholder=""72"" /></label><p class=""meta"">{T("PrepTimerHelp")}</p>
+        <label>{T("PrepTimerDeadline")}<input name=""deadline"" type=""datetime-local"" step=""60"" /></label><p class=""meta"">{T("PrepTimerHelp")}</p>
+        <p class=""meta"">{T("PrepCurrentUtc")} <time data-current-utc></time></p>
         <p class=""meta"" id=""prep-hosted-timer-help"" hidden>{T("PrepWebHostScheduleAfterCreation")}</p>
         <button type=""submit"">{T("PrepCreate")}</button><div class=""result"" data-result></div>
       </form>
@@ -262,14 +263,17 @@ public static class WebPortalCommandsPage
   const preparationForm = document.querySelector('form[data-command=""organize-room""]');
   if (preparationForm) {{
     const host = preparationForm.elements.webhost;
-    const hours = preparationForm.elements.hours;
+    const deadline = preparationForm.elements.deadline;
     const updateHostedTimer = () => {{
-      hours.disabled = !!host.value.trim();
-      document.getElementById('prep-hosted-timer-help').hidden = !hours.disabled;
+      deadline.disabled = !!host.value.trim();
+      document.getElementById('prep-hosted-timer-help').hidden = !deadline.disabled;
     }};
     host.addEventListener('input', updateHostedTimer);
     updateHostedTimer();
   }}
+  document.querySelectorAll('[data-current-utc]').forEach(element => {{
+    element.textContent = new Date().toISOString().slice(0,16).replace('T',' ') + ' UTC';
+  }});
   const addUrlForm = document.querySelector('form[data-command=""add-url""]');
   const destinationSelect = addUrlForm.querySelector('[name=""threadType""]');
   const threadNameInput = addUrlForm.querySelector('[name=""threadName""]');
@@ -580,6 +584,8 @@ public static class WebPortalCommandsPage
 
       const data = new FormData(form);
       data.set('command', form.dataset.command);
+      if (form.dataset.command === 'organize-room' && data.get('deadline') &&
+          !window.confirm({Js("PrepTimerConfirm")}.replace('{{0}}', data.get('deadline').replace('T',' ') + ' UTC'))) return;
 
       if (['delete-yaml', 'download-yaml'].includes(form.dataset.command)) {{
         const selectedYaml = data.get('fileName');

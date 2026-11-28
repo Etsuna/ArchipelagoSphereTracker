@@ -8,6 +8,7 @@ using System.Net;
 using System.Net.Http;
 using Discord;
 using System.Reflection;
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -43,8 +44,8 @@ public sealed class PreparationScheduleTests
     private static PreparationService Service(TestDatabaseScope scope,Generator generator,Clock clock,
         Func<string,string,string,Task<bool>>? manager=null)
         => new(generator,Path.Combine(scope.BaseDirectory,"preparations"),clock,manager);
-    private static Task<PreparationRoom> Create(PreparationService service,int? hours=72)
-        => service.CreateAsync("g","parent","c","owner","Timed room",false,timerHours:hours);
+    private static Task<PreparationRoom> Create(PreparationService service,int hours=72)
+        => service.CreateAsync("g","parent","c","owner","Timed room",false,timerDeadline:new Clock().Now.AddHours(hours));
     private static async Task Ready(PreparationService service,string user="ready")
     {
         await service.JoinAsync("g","c",user,user);
@@ -53,6 +54,98 @@ public sealed class PreparationScheduleTests
         await service.ReadyAsync("g","c",user,true);
     }
     private static Task NoNotice(PreparationRoom room,IReadOnlyList<PreparationReminder> users,bool due) => Task.CompletedTask;
+
+    [Fact]
+    public async Task Setting_and_changing_the_deadline_publishes_once_after_commit()
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var service = Service(scope, new Generator(), clock);
+        var notices = new List<(DateTimeOffset? Previous, DateTimeOffset Current)>();
+        service.ScheduleChanged += async (room, previous) =>
+        {
+            var saved = (await service.GetAsync(room.GuildId, room.ChannelId))!;
+            Assert.Equal(room.Schedule!.Deadline, saved.Schedule!.Deadline);
+            notices.Add((previous, room.Schedule.Deadline));
+        };
+
+        await Create(service);
+        var original = clock.Now.AddHours(72);
+        Assert.Equal((null, original), Assert.Single(notices));
+        await service.ScheduleAsync("g", "c", "owner", original);
+        Assert.Single(notices);
+
+        var revised = original.AddDays(1);
+        await Task.WhenAll(
+            service.ScheduleAsync("g", "c", "owner", revised),
+            service.ScheduleAsync("g", "c", "owner", revised));
+        Assert.Equal(2, notices.Count);
+        Assert.Equal((original, revised), notices[1]);
+        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g", "c", "owner", clock.Now));
+        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g", "c", "outsider", revised.AddDays(1)));
+        Assert.Equal(2, notices.Count);
+    }
+
+    [Fact]
+    public async Task An_announcement_failure_does_not_undo_the_saved_deadline()
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var service = Service(scope, new Generator(), clock);
+        await service.CreateAsync("g", "parent", "c", "owner", "Room", false);
+        service.ScheduleChanged += (_, _) => throw new IOException("Discord unavailable");
+        var delivered = 0;
+        service.ScheduleChanged += (_, _) => { delivered++; return Task.CompletedTask; };
+        var deadline = clock.Now.AddDays(3);
+        await service.ScheduleAsync("g", "c", "owner", deadline);
+        Assert.Equal(deadline, (await service.GetAsync("g", "c"))!.Schedule!.Deadline);
+        Assert.Equal(1, delivered);
+    }
+
+    [Theory]
+    [InlineData("fr-FR", "2026-11-29T21:37")]
+    [InlineData("en-CA", "2026-11-29 21:37")]
+    [InlineData("ru-RU", "2026-11-29T21:37")]
+    public void Calendar_input_is_interpreted_as_UTC_in_every_culture(string culture, string input)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            var deadline = PreparationService.ParseTimerDeadline(input);
+            Assert.Equal(new DateTimeOffset(2026, 11, 29, 21, 37, 0, TimeSpan.Zero), deadline);
+            Assert.Equal(TimeSpan.Zero, deadline!.Value.Offset);
+            Assert.Null(PreparationService.ParseTimerDeadline(""));
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
+    }
+
+    [Fact]
+    public async Task Calendar_preserves_the_exact_UTC_minute_and_rejects_invalid_deadlines_without_replacing_the_timer()
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var generator = new Generator();
+        var service = Service(scope, generator, clock);
+        await Create(service);
+        await Ready(service);
+        var deadline = clock.Now.AddDays(2).AddMinutes(37);
+        await service.ScheduleAsync("g", "c", "owner", deadline.ToOffset(TimeSpan.FromHours(3)));
+        var restarted = Service(scope, generator, clock);
+        var stored = (await restarted.GetAsync("g", "c"))!.Schedule!.Deadline;
+        Assert.Equal(deadline, stored);
+        Assert.Equal(TimeSpan.Zero, stored.Offset);
+        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g", "c", "owner", clock.Now));
+        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g", "c", "owner", clock.Now.AddDays(30).AddMinutes(1)));
+        Assert.Equal(deadline, (await service.GetAsync("g", "c"))!.Schedule!.Deadline);
+        clock.Now = deadline.AddMinutes(-1);
+        await restarted.RunSchedulesOnceAsync(NoNotice);
+        Assert.Equal(0, generator.Runs);
+        clock.Now = deadline;
+        await restarted.RunSchedulesOnceAsync(NoNotice);
+        await restarted.WaitForJobsAsync();
+        Assert.Equal(1, generator.Runs);
+    }
 
     [Fact]
     public async Task Deadline_survives_restart_and_concurrent_ticks_generate_once_with_only_complete_ready_participants()
@@ -113,7 +206,7 @@ public sealed class PreparationScheduleTests
         Assert.Equal(PreparationState.Closed,room.State); Assert.Equal("Failed",room.Schedule!.State);
         Assert.NotNull(room.LastError); Assert.Equal(0,generator.Runs);
         await service.RunSchedulesOnceAsync(NoNotice); Assert.Equal(0,generator.Runs);
-        await service.ScheduleAsync("g","c","owner",2); await Ready(service,"late");
+        await service.ScheduleAsync("g","c","owner",clock.Now.AddHours(2)); await Ready(service,"late");
         clock.Now += TimeSpan.FromHours(2); await service.RunSchedulesOnceAsync(NoNotice); await service.WaitForJobsAsync();
         Assert.Equal(1,generator.Runs);
     }
@@ -128,7 +221,7 @@ public sealed class PreparationScheduleTests
         Assert.Equal("Consumed",(await service.GetAsync("g","c"))!.Schedule!.State);
         generator.Fail=false; clock.Now += TimeSpan.FromHours(5);
         await service.RunSchedulesOnceAsync(NoNotice); Assert.Equal(0,generator.Runs);
-        await service.ScheduleAsync("g","c","owner",1); generator.Fail=true; clock.Now+=TimeSpan.FromHours(1);
+        await service.ScheduleAsync("g","c","owner",clock.Now.AddHours(1)); generator.Fail=true; clock.Now+=TimeSpan.FromHours(1);
         await service.RunSchedulesOnceAsync(NoNotice); await service.WaitForJobsAsync();
         Assert.Equal("Failed",(await service.GetAsync("g","c"))!.Schedule!.State);
         generator.Fail=false; await service.RunSchedulesOnceAsync(NoNotice); Assert.Equal(0,generator.Runs);
@@ -149,15 +242,15 @@ public sealed class PreparationScheduleTests
         using var scope=new TestDatabaseScope(); var clock=new Clock(); var generator=new Generator(); var granted=true;
         var service=Service(scope,generator,clock,(g,c,u)=>Task.FromResult(g=="g" && c=="c" && u=="manager" && granted));
         await Create(service); Assert.True(await service.CanManageAsync("g","c","manager"));
-        await service.ScheduleAsync("g","c","manager",24);
+        await service.ScheduleAsync("g","c","manager",clock.Now.AddHours(24));
         Assert.Equal(clock.Now.AddHours(24),(await service.GetAsync("g","c"))!.Schedule!.Deadline);
         await service.SetStateAsync("g","c","manager",PreparationState.Closed);
         await service.SetStateAsync("g","c","manager",PreparationState.Open);
-        await Assert.ThrowsAsync<PreparationException>(()=>service.ScheduleAsync("g","c","stranger",1));
-        granted=false; await Assert.ThrowsAsync<PreparationException>(()=>service.ScheduleAsync("g","c","manager",1));
-        await service.ScheduleAsync("g","c","owner",0); Assert.Null((await service.GetAsync("g","c"))!.Schedule);
+        await Assert.ThrowsAsync<PreparationException>(()=>service.ScheduleAsync("g","c","stranger",clock.Now.AddHours(1)));
+        granted=false; await Assert.ThrowsAsync<PreparationException>(()=>service.ScheduleAsync("g","c","manager",clock.Now.AddHours(1)));
+        await service.ScheduleAsync("g","c","owner",null); Assert.Null((await service.GetAsync("g","c"))!.Schedule);
         clock.Now+=TimeSpan.FromDays(10); await service.RunSchedulesOnceAsync(NoNotice); Assert.Equal(0,generator.Runs);
-        await service.ScheduleAsync("g","c","owner",1);
+        await service.ScheduleAsync("g","c","owner",clock.Now.AddHours(1));
         await service.SetStateAsync("g","c","owner",PreparationState.Cancelled);
         Assert.Equal(0,await TestDatabaseScope.CountRowsAsync("PreparationSchedules"));
     }
@@ -174,7 +267,7 @@ public sealed class PreparationScheduleTests
         var notices=0;
         await service.RunSchedulesOnceAsync((_,_,_)=>{notices++;return Task.CompletedTask;});
         Assert.Equal(0,notices);
-        await service.ScheduleAsync("g","c","manager",0);
+        await service.ScheduleAsync("g","c","manager",null);
         await Ready(service,"late");
         await service.GenerateAsync("g","c","manager",false); await service.WaitForJobsAsync();
         Assert.Equal(1,generator.Runs);
@@ -219,16 +312,20 @@ public sealed class PreparationScheduleTests
             Assert.Empty(view.RootElement.GetProperty("files").EnumerateArray());
             var file=(await service.GetAsync("g","c"))!.Files.Single();
             Assert.Equal(HttpStatusCode.NotFound,(await http.GetAsync(Route("manager")+"/files/"+file.Id)).StatusCode);
-            using var schedule=new FormUrlEncodedContent(new Dictionary<string,string>{{"hours","48"}});
+            using var schedule=new FormUrlEncodedContent(new Dictionary<string,string>{{"deadline",clock.Now.AddHours(48).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)}});
             Assert.Equal(HttpStatusCode.OK,(await http.PostAsync(Route("manager")+"/schedule",schedule)).StatusCode);
-            using var forged=new FormUrlEncodedContent(new Dictionary<string,string>{{"hours","1"},{"userId","manager"}});
+            using var forged=new FormUrlEncodedContent(new Dictionary<string,string>{{"deadline",clock.Now.AddHours(1).ToString("yyyy-MM-dd HH:mm")},{"userId","manager"}});
             Assert.Equal(HttpStatusCode.BadRequest,(await http.PostAsync(Route("outsider")+"/schedule",forged)).StatusCode);
             Assert.Equal(clock.Now.AddHours(48),(await service.GetAsync("g","c"))!.Schedule!.Deadline);
+            using var disable = new FormUrlEncodedContent(new Dictionary<string,string>{{"deadline",""}});
+            Assert.Equal(HttpStatusCode.OK, (await http.PostAsync(Route("manager")+"/schedule",disable)).StatusCode);
+            Assert.Null((await service.GetAsync("g","c"))!.Schedule);
         }
         finally { await app.StopAsync(); Declare.IsArchipelagoMode=previous; }
     }
 
     [Theory]
-    [InlineData("-1")][InlineData("721")][InlineData("1.5")][InlineData("1e2")][InlineData("NaN")]
-    public void Timer_rejects_invalid_hours(string input) => Assert.Throws<PreparationException>(()=>PreparationService.ParseTimerHours(input));
+    [InlineData("72")][InlineData("2026-02-30 20:00")][InlineData("2026-11-29 24:00")]
+    [InlineData("29/11/2026 20:00")][InlineData("2026-11-29T20:00+02:00")]
+    public void Timer_rejects_invalid_deadlines(string input) => Assert.Throws<PreparationException>(()=>PreparationService.ParseTimerDeadline(input));
 }

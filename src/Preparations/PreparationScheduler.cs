@@ -39,37 +39,68 @@ public sealed partial class PreparationService
     private static int ReminderStage(TimeSpan remaining) => remaining <= TimeSpan.FromHours(1) ? 3 :
         remaining <= TimeSpan.FromHours(6) ? 2 : remaining <= TimeSpan.FromHours(24) ? 1 : 0;
 
-    public static int? ParseTimerHours(string? input)
+    public static DateTimeOffset? ParseTimerDeadline(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        if (!int.TryParse(input.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var hours) || hours is < 0 or > 720)
+        if (!DateTimeOffset.TryParseExact(input.Trim(), ["yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm"],
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var deadline))
             throw new PreparationException(Text("PrepTimerInvalid"));
-        return hours;
+        return deadline;
     }
 
-    public Task ScheduleAsync(string guild, string channel, string actor, int? hours, bool skipBalancing = false,
+    public static string FormatTimerDeadline(DateTimeOffset? deadline)
+        => deadline?.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "";
+
+    private void ValidateTimerDeadline(DateTimeOffset? deadline)
+    {
+        var now = _clock.GetUtcNow();
+        if (deadline != null && (deadline <= now || deadline > now.AddDays(30)))
+            throw new PreparationException(Text("PrepTimerInvalid"));
+    }
+
+    public async Task ScheduleAsync(string guild, string channel, string actor, DateTimeOffset? deadline, bool skipBalancing = false,
         string? webHostUserId = null, string? expectedRoom = null)
-        => MutateManagedAsync(guild, channel, actor, async (connection, room) => {
+    {
+        PreparationRoom? changed = null;
+        DateTimeOffset? previousDeadline = null;
+        await MutateManagedAsync(guild, channel, actor, async (connection, room) => {
             if (!room.CanEdit) throw new PreparationException(Resource.PrepLocked);
-            if (hours is < 0 or > 720) throw new PreparationException(Text("PrepTimerInvalid"));
-            if (hours is null or 0)
+            ValidateTimerDeadline(deadline);
+            previousDeadline = room.Schedule is { State: "Scheduled" } schedule ? schedule.Deadline : null;
+            if (deadline == null)
             {
                 await Execute(connection, "DELETE FROM PreparationSchedules WHERE PreparationId=@id", ("@id",room.Id));
                 if (room.NeedsWebHostSession) await ClearHostingCredentialAsync(connection, room.Id);
-                return;
             }
-            if (room.NeedsWebHostSession) await SaveHostingCredentialAsync(connection, room, webHostUserId);
-            await SaveScheduleAsync(connection, room.Id, hours.Value, skipBalancing);
+            else
+            {
+                if (room.NeedsWebHostSession) await SaveHostingCredentialAsync(connection, room, webHostUserId);
+                await SaveScheduleAsync(connection, room.Id, deadline.Value, skipBalancing);
+            }
+            if (deadline != null && previousDeadline != deadline)
+                changed = await LoadAsync(connection, guild, channel);
         }, expectedRoom:expectedRoom);
+        if (changed != null) await PublishScheduleChangedAsync(changed, previousDeadline);
+    }
 
-    private Task SaveScheduleAsync(SQLiteConnection connection, string roomId, int hours, bool skipBalancing)
+    private async Task PublishScheduleChangedAsync(PreparationRoom room, DateTimeOffset? previousDeadline)
     {
-        var duration = TimeSpan.FromHours(hours);
+        if (ScheduleChanged == null) return;
+        foreach (Func<PreparationRoom, DateTimeOffset?, Task> handler in ScheduleChanged.GetInvocationList())
+            try { await handler(room, previousDeadline); }
+            catch (Exception error) { Console.WriteLine($"[Preparation] Schedule notice failed ({error.GetType().Name})."); }
+    }
+
+    private Task SaveScheduleAsync(SQLiteConnection connection, string roomId, DateTimeOffset deadline, bool skipBalancing)
+    {
+        ValidateTimerDeadline(deadline);
+        deadline = deadline.ToUniversalTime();
+        var duration = deadline - _clock.GetUtcNow();
         return Execute(connection, """
             INSERT INTO PreparationSchedules(PreparationId,DeadlineUtc,State,SkipBalancing,ReminderStage)
             VALUES(@id,@due,'Scheduled',@skip,@stage)
             ON CONFLICT(PreparationId) DO UPDATE SET DeadlineUtc=@due,State='Scheduled',SkipBalancing=@skip,ReminderStage=@stage,ExcludedJson='[]'
-            """, ("@id",roomId), ("@due",(_clock.GetUtcNow()+duration).ToString("O")),
+            """, ("@id",roomId), ("@due",deadline.ToString("O")),
             ("@skip",skipBalancing ? 1 : 0), ("@stage",ReminderStage(duration)));
     }
 

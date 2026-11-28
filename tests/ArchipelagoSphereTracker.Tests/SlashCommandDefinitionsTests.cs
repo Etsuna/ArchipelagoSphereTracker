@@ -20,6 +20,9 @@ public class SlashCommandDefinitionsTests
             var command = PreparationDiscord.Command();
             Assert.NotNull(command.Build());
             Assert.DoesNotContain(command.Options, option => option.Name == "destination");
+            Assert.DoesNotContain(command.Options, option => option.Name is "hours" or "heures" or "deadline" or "echeance");
+            Assert.DoesNotContain(command.Options.Single(option => option.Name == Resource.PrepOptionAction).Choices,
+                choice => (string)choice.Value == "schedule");
             Assert.Equal(new[] { ChannelType.Text }, command.Options.Single(option => option.Name == "channel").ChannelTypes);
             Assert.Equal(new[] { "Channel", "Thread" }, command.Options.Single(option => option.Name == "tracking")
                 .Choices.Select(choice => (string)choice.Value));

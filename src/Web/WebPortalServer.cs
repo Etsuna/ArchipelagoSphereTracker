@@ -1156,7 +1156,7 @@ public static class WebPortalServer
                             return Results.BadRequest(new { message = Resource.RoomDestinationInvalid });
                         PreparationRoom room;
                         try { room = await PreparationDiscord.CreateAsync(guildId, target,
-                            actor.User, title, PreparationService.ParseTimerHours(form["hours"].FirstOrDefault()),
+                            actor.User, title, PreparationService.ParseTimerDeadline(form["deadline"].FirstOrDefault()),
                             form["webhost"].FirstOrDefault(), tracking == "Thread"); }
                         catch (PreparationException ex) { return Results.BadRequest(new { message = ex.Message }); }
                         message = string.Format(Resource.PrepCreated, room.ChannelId);

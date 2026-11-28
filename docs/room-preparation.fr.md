@@ -32,13 +32,23 @@ La relance mentionne tous les inscrits qui ne sont pas prêts. Ceux qui n’ont 
 
 ### Programmer la génération
 
-La création sans WebHost propose un délai facultatif en heures, par exemple **72**.
-Avec un WebHost, programmez le timer depuis la préparation pour fournir votre
-identifiant de session. Sans délai, la préparation reste manuelle. Le bouton **Timer de génération**, l’action
-`/organize-room action:schedule heures:72` (option `hours` en anglais) et le
-formulaire du portail permettent de fixer ou remplacer cette échéance. **0**
-désactive le timer. Limite : de 1 à 720 heures à partir de l’enregistrement.
-L’heure exacte et la règle d’exclusion sont affichées sur le tableau et le portail.
+La programmation se gère dans le portail web. Utilisez le calendrier pour choisir
+le jour, puis les heures et minutes en **UTC**. L’heure UTC actuelle est affichée
+à côté du formulaire. Une confirmation reprend la date et l’heure avant
+l’enregistrement. L’échéance doit être future et située dans les 30 prochains jours.
+
+Le formulaire de création du portail propose une échéance facultative sans
+WebHost. Avec un WebHost, programmez la génération depuis la page de préparation
+pour fournir votre identifiant de session. Le bouton **Désactiver le timer**
+permet de revenir à une génération manuelle.
+
+Depuis Discord, le bouton du portail permet d’accéder à cette page. Le tableau
+Discord affiche l’échéance dans le fuseau de chaque participant et le compte à
+rebours. Les timers enregistrés avant ce changement conservent leur échéance.
+
+Le bot publie un message dans le salon quand une date limite est fixée ou modifiée,
+avec l’heure UTC, l’heure locale Discord et le compte à rebours. Réenregistrer la
+même échéance ne publie pas de nouvelle annonce.
 
 Le bot relance les participants incomplets **24 h, 6 h et 1 h** avant l’échéance,
 en mentionnant uniquement les personnes concernées. Les seuils déjà dépassés lors

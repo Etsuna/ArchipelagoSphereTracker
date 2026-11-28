@@ -27,6 +27,7 @@ public sealed partial class PreparationService
     public event Func<PreparationRoom, bool, Task>? Removed;
     public event Func<PreparationRoom, Task>? RegistrationsClosed;
     public event Func<PreparationRoom, Task>? EveryoneReady;
+    public event Func<PreparationRoom, DateTimeOffset?, Task>? ScheduleChanged;
     public const int MaximumYamlBytes = 1024 * 1024;
 
     public PreparationService(IPreparationGenerator generator, string root, TimeProvider? clock = null,
@@ -118,13 +119,13 @@ public sealed partial class PreparationService
     }
 
     public async Task<PreparationRoom> CreateAsync(string guild, string parent, string channel, string owner, string title, bool isPrivate,
-        int maximumPlayers = 200, int? timerHours = null, string? webHost = null, bool? trackInThread = null)
+        int maximumPlayers = 200, DateTimeOffset? timerDeadline = null, string? webHost = null, bool? trackInThread = null)
     {
         title = title.Trim();
         if (title.Length is < 1 or > 80 || maximumPlayers is < 1 or > 200) throw new PreparationException(Resource.PrepInvalidSettings);
-        if (timerHours is < 0 or > 720) throw new PreparationException(Text("PrepTimerInvalid"));
+        ValidateTimerDeadline(timerDeadline);
         var origin = PreparationWebHost.ParseOrigin(webHost);
-        if (origin != null && timerHours is > 0)
+        if (origin != null && timerDeadline != null)
             throw new PreparationException(Resource.PrepWebHostScheduleAfterCreation);
         var id = Guid.NewGuid().ToString("N");
         await Db.WriteAsync(async connection =>
@@ -136,7 +137,7 @@ public sealed partial class PreparationService
                 """, ("@id", id), ("@g", guild), ("@p", parent), ("@c", channel),
                 ("@o", owner), ("@t", title), ("@private", isPrivate ? 1 : 0), ("@max", maximumPlayers),
                 ("@now", DateTimeOffset.UtcNow.ToString("O")));
-            if (timerHours is > 0) await SaveScheduleAsync(connection, id, timerHours.Value, false);
+            if (timerDeadline != null) await SaveScheduleAsync(connection, id, timerDeadline.Value, false);
             if (origin != null)
                 await Execute(connection, "INSERT INTO PreparationHosting(PreparationId,Origin) VALUES(@id,@origin)",
                     ("@id",id),("@origin",origin.AbsoluteUri));
@@ -144,7 +145,13 @@ public sealed partial class PreparationService
                 await Execute(connection, "INSERT INTO PreparationTrackingPreferences(PreparationId,TrackInThread) VALUES(@id,@thread)",
                     ("@id",id),("@thread",useThread ? 1 : 0));
         });
-        return (await GetAsync(guild, channel))!;
+        var created = (await GetAsync(guild, channel))!;
+        if (created.Schedule != null)
+        {
+            await NotifyAsync(guild, channel);
+            await PublishScheduleChangedAsync(created, null);
+        }
+        return created;
     }
 
     private void Editable(PreparationRoom room)

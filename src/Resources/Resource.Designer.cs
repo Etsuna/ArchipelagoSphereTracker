@@ -9102,8 +9102,13 @@ namespace ArchipelagoSphereTracker.src.Resources {
         internal static string PrepFinishHostingManually { get { return ResourceManager.GetString("PrepFinishHostingManually", resourceCulture); } }
         internal static string PrepAliasMappingUnavailable { get { return ResourceManager.GetString("PrepAliasMappingUnavailable", resourceCulture); } }
         internal static string PrepEveryoneReady { get { return ResourceManager.GetString("PrepEveryoneReady", resourceCulture); } }
-        internal static string PrepOptionHours { get { return ResourceManager.GetString("PrepOptionHours", resourceCulture); } }
-        internal static string PrepTimerHours { get { return ResourceManager.GetString("PrepTimerHours", resourceCulture); } }
+        internal static string PrepTimerDisable { get { return ResourceManager.GetString("PrepTimerDisable", resourceCulture); } }
+        internal static string PrepTimerSavedUtc { get { return ResourceManager.GetString("PrepTimerSavedUtc", resourceCulture); } }
+        internal static string PrepCurrentUtc { get { return ResourceManager.GetString("PrepCurrentUtc", resourceCulture); } }
+        internal static string PrepTimerConfirm { get { return ResourceManager.GetString("PrepTimerConfirm", resourceCulture); } }
+        internal static string PrepTimerDeadline { get { return ResourceManager.GetString("PrepTimerDeadline", resourceCulture); } }
+        internal static string PrepTimerSetNotice { get { return ResourceManager.GetString("PrepTimerSetNotice", resourceCulture); } }
+        internal static string PrepTimerChangedNotice { get { return ResourceManager.GetString("PrepTimerChangedNotice", resourceCulture); } }
         internal static string PrepTimerHelp { get { return ResourceManager.GetString("PrepTimerHelp", resourceCulture); } }
         internal static string PrepTimerPolicy { get { return ResourceManager.GetString("PrepTimerPolicy", resourceCulture); } }
         internal static string PrepTimerInvalid { get { return ResourceManager.GetString("PrepTimerInvalid", resourceCulture); } }

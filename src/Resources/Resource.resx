@@ -3290,11 +3290,10 @@ You are registered, but you have not uploaded any YAML files yet. Please upload 
   <data name="NotificationSettingsSaved" xml:space="preserve"><value>Room notification settings updated.</value></data>
   <data name="NotificationSettingsInvalid" xml:space="preserve"><value>Invalid notification settings or room no longer tracked.</value></data>
   <data name="PrepTimer" xml:space="preserve"><value>Generation timer</value></data>
-  <data name="PrepOptionHours" xml:space="preserve"><value>hours</value></data>
-  <data name="PrepTimerHours" xml:space="preserve"><value>Deadline in hours (0 = disabled)</value></data>
-  <data name="PrepTimerHelp" xml:space="preserve"><value>Generate in 1–720 hours; 0 disables the timer. Incomplete participants will be excluded.</value></data>
+  <data name="PrepTimerDeadline" xml:space="preserve"><value>UTC date and time (YYYY-MM-DD HH:mm)</value></data>
+  <data name="PrepTimerHelp" xml:space="preserve"><value>UTC date as YYYY-MM-DD HH:mm, within the next 30 days. Leave empty to disable the timer.</value></data>
   <data name="PrepTimerPolicy" xml:space="preserve"><value>At the deadline, only ready participants with all YAML files validated are included. Others are excluded from this generation. Automatic reminders are sent 24 hours, 6 hours and 1 hour before the deadline.</value></data>
-  <data name="PrepTimerInvalid" xml:space="preserve"><value>Enter a whole number from 1 to 720 hours, or 0 to disable the timer.</value></data>
+  <data name="PrepTimerInvalid" xml:space="preserve"><value>Enter a future UTC date and time as YYYY-MM-DD HH:mm, within the next 30 days.</value></data>
   <data name="PrepDeadlineReached" xml:space="preserve"><value>The preparation deadline has been reached. Please wait for automatic generation or ask an organizer to change the timer.</value></data>
   <data name="PrepTimerEmpty" xml:space="preserve"><value>Scheduled generation stopped: no ready participant has a fully validated set of YAML files. The organizers can correct the preparation and generate manually or set another deadline.</value></data>
   <data name="PrepTimerStarted" xml:space="preserve"><value>Scheduled generation started with {0} ready participants. {1} incomplete participants were excluded from this generation.</value></data>
@@ -3328,4 +3327,10 @@ You are registered, but you have not uploaded any YAML files yet. Please upload 
   <data name="PrepWebHostScheduleAfterCreation" xml:space="preserve"><value>When using a WebHost, schedule generation from the preparation so you can enter your session ID.</value></data>
   <data name="PrepWebHostTimerMissingSession" xml:space="preserve"><value>Scheduled generation stopped. Enter your WebHost user ID when setting a new timer or starting generation manually.</value></data>
   <data name="PrepWebHostUploadUncertain" xml:space="preserve"><value>The WebHost did not confirm which seed it created. Check the WebHost session and finish manually with the ZIP.</value></data>
+  <data name="PrepTimerDisable" xml:space="preserve"><value>Disable the timer</value></data>
+  <data name="PrepTimerSavedUtc" xml:space="preserve"><value>Generation scheduled for {0} UTC.</value></data>
+  <data name="PrepCurrentUtc" xml:space="preserve"><value>Current UTC time</value></data>
+  <data name="PrepTimerConfirm" xml:space="preserve"><value>Schedule generation for {0}?</value></data>
+  <data name="PrepTimerSetNotice" xml:space="preserve"><value>📅 Deadline set to {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
+  <data name="PrepTimerChangedNotice" xml:space="preserve"><value>📅 Deadline changed. New deadline on {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
 </root>

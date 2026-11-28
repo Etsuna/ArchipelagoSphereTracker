@@ -29,7 +29,8 @@ pre {{ white-space:pre-wrap; overflow-wrap:anywhere; }} .prep-slots {{ color:var
 <p class=""meta"">{T("PrepMultiUploadHelp")}</p><form id=""yaml-form""><label>{T("PrepUpload")}<input type=""file"" name=""file"" accept="".yaml,.yml,.zip"" multiple required /></label><button type=""submit"">{T("PrepUpload")}</button></form><div class=""prep-files"" id=""files""></div></section>
 <section class=""panel"" id=""organizer"" hidden><h2>{T("PrepManage")}</h2><div class=""toolbar""><button data-action=""close"">{T("PrepClose")}</button><button data-action=""reopen"">{T("PrepReopen")}</button><button data-action=""remind"">{T("PrepRemind")}</button><button data-action=""test"">{T("PrepTest")}</button><button data-action=""generate"">{T("PrepGenerate")}</button><button data-action=""cancel"" class=""danger"">{T("PrepCancel")}</button></div>
 <label class=""inline-check""><input type=""checkbox"" id=""skip-balancing"" />{T("PrepSkipBalancing")}</label>
-<form id=""timer-form""><label>{T("PrepTimerHours")}<input name=""hours"" type=""number"" min=""0"" max=""720"" step=""1"" placeholder=""72"" required /></label><button type=""submit"">{T("PrepTimer")}</button><p class=""meta"">{T("PrepTimerHelp")}</p></form>
+<form id=""timer-form""><label>{T("PrepTimerDeadline")}<input name=""deadline"" type=""datetime-local"" step=""60"" /></label><button type=""submit"">{T("PrepTimer")}</button><button type=""button"" id=""disable-timer"">{T("PrepTimerDisable")}</button><p class=""meta"">{T("PrepTimerHelp")}</p>
+<p class=""meta"">{T("PrepCurrentUtc")} <time id=""current-utc""></time></p></form>
 <form id=""invite-form""><label>{T("PrepInviteId")}<input name=""userId"" pattern=""[0-9]+"" required /></label><button type=""submit"">{T("PrepInvite")}</button></form>
 </section>
 <section class=""panel"" id=""generation-result"" hidden><h2>{T("PrepStateGenerated")}</h2><p>{T("PrepGenerated")}</p><a id=""archive"">{T("PrepDownload")}</a><p><a id=""hosted-room"" target=""_blank"" rel=""noopener noreferrer"">{T("PrepHostedRoom")}</a></p><button data-action=""deliver"" id=""retry-delivery"">{T("PrepRetryDelivery")}</button><button data-action=""manual-delivery"" id=""manual-delivery"">{T("PrepFinishHostingManually")}</button><p id=""tracking""></p></section>
@@ -43,8 +44,12 @@ const webHostId = document.getElementById('webhost-user-id');
 let current = null, busy = false, timer = null, actionBusy = false, ended = false;
 const element = (tag, text) => {{ const node = document.createElement(tag); node.textContent = text; return node; }};
 const render = view => {{
+  const deadlineInput = document.querySelector('#timer-form [name=deadline]');
+  if (!current || current.id !== view.id || current.deadline !== view.deadline)
+    deadlineInput.value = view.deadline ? new Date(view.deadline).toISOString().slice(0,16) : '';
   if (current?.id !== view.id || !view.webHostSessionUrl) webHostId.value = '';
   current = view;
+  document.getElementById('current-utc').textContent = new Date().toISOString().slice(0,16).replace('T',' ') + ' UTC';
   document.getElementById('webhost-session').hidden = !view.webHostSessionUrl;
   document.getElementById('webhost-session-link').href = view.webHostSessionUrl || '#';
   document.getElementById('prep-title').textContent = view.title;
@@ -55,7 +60,7 @@ const render = view => {{
   trackingDestination.textContent = view.trackingDestination || '';
   document.getElementById('prep-error').textContent = view.error || '';
   document.getElementById('timer-info').hidden = !view.deadline;
-  document.getElementById('deadline').textContent = view.deadline ? new Date(view.deadline).toLocaleString() : '';
+  document.getElementById('deadline').textContent = view.deadline ? new Date(view.deadline).toISOString().slice(0,16).replace('T',' ') + ' UTC' : '';
   document.querySelectorAll('#timer-form input, #timer-form button').forEach(control => control.disabled = !view.canManage || !view.canEdit);
   document.getElementById('prep-validation').textContent = view.testPassed ? {Js("PrepTestPassed")} : '';
   document.getElementById('organizer').hidden = !view.canManage;
@@ -139,8 +144,11 @@ const act = async (action, data = new FormData()) => {{
   if (actionBusy) return;
   if (action === 'cancel' && !confirm({Js("PrepCancelConfirm")})) return;
   if (action === 'generate' && !confirm({Js("PrepGenerateConfirm")})) return;
+  if (action === 'schedule' && data.get('deadline') &&
+      !confirm({Js("PrepTimerConfirm")}.replace('{{0}}', data.get('deadline').replace('T',' ') + ' UTC'))) return;
+  if (action === 'schedule' && current) data.set('preparationId', current.id);
   if (current?.webHostSessionUrl &&
-      (action === 'generate' || action === 'deliver' || (action === 'schedule' && Number(data.get('hours')) > 0))) {{
+      (action === 'generate' || action === 'deliver' || (action === 'schedule' && !!data.get('deadline')))) {{
     const id = webHostId.value.trim();
     if (!id) {{
       status.textContent = {Js("PrepWebHostSessionRequired")};
@@ -165,7 +173,12 @@ const act = async (action, data = new FormData()) => {{
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => act(button.dataset.action)));
 document.getElementById('yaml-form').addEventListener('submit', async event => {{ event.preventDefault(); const form = event.currentTarget; if (await act('upload',new FormData(form))) form.reset(); }});
 document.getElementById('invite-form').addEventListener('submit', async event => {{ event.preventDefault(); await act('invite',new FormData(event.currentTarget)); }});
-document.getElementById('timer-form').addEventListener('submit', async event => {{ event.preventDefault(); const form=event.currentTarget; if (await act('schedule',new FormData(form))) form.reset(); }});
+document.getElementById('timer-form').addEventListener('submit', async event => {{ event.preventDefault(); await act('schedule',new FormData(event.currentTarget)); }});
+document.getElementById('disable-timer').addEventListener('click', () => {{
+  const data = new FormData();
+  data.set('deadline', '');
+  act('schedule', data);
+}});
 document.getElementById('refresh').addEventListener('click',load);
 document.addEventListener('visibilitychange', () => {{ if (document.visibilityState === 'visible') load(); else clearTimeout(timer); }});
 load();

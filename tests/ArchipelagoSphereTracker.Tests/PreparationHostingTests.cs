@@ -112,10 +112,10 @@ public sealed class PreparationHostingTests
         var room = await service.CreateAsync("g","parent","thread","owner","Hosted",true,webHost:"https://example.test");
         var session = Guid.NewGuid();
         await AddReadyAsync(service,"100");
-        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g","thread","owner",1));
-        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g","thread","owner",1,
+        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g","thread","owner",clock.Now.AddHours(1)));
+        await Assert.ThrowsAsync<PreparationException>(() => service.ScheduleAsync("g","thread","owner",clock.Now.AddHours(1),
             webHostUserId:session.ToString("D"), expectedRoom:Guid.NewGuid().ToString("N")));
-        await service.ScheduleAsync("g","thread","owner",1,webHostUserId:session.ToString("D"),expectedRoom:room.Id);
+        await service.ScheduleAsync("g","thread","owner",clock.Now.AddHours(1),webHostUserId:session.ToString("D"),expectedRoom:room.Id);
         await using (var connection = await Db.OpenReadAsync())
         {
             using var query = connection.CreateCommand();

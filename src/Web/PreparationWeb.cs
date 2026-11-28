@@ -157,10 +157,13 @@ public static class PreparationWeb
                 }
                 else if (action == "schedule")
                 {
-                    var hours = PreparationService.ParseTimerHours(form["hours"].FirstOrDefault()) ?? throw new PreparationException(Resource.PrepInvalidSettings);
-                    await service.ScheduleAsync(guild,channel,actor.UserId,hours,form["skipBalancing"].FirstOrDefault()=="true",
+                    if (!form.ContainsKey("deadline"))
+                        throw new PreparationException(Resource.PrepInvalidSettings);
+                    var deadline = PreparationService.ParseTimerDeadline(form["deadline"].FirstOrDefault());
+                    await service.ScheduleAsync(guild,channel,actor.UserId,deadline,form["skipBalancing"].FirstOrDefault()=="true",
                         webHostUserId, expectedRoom);
-                    message = Resource.PrepSaved;
+                    message = deadline == null ? Resource.PrepSaved :
+                        string.Format(Resource.PrepTimerSavedUtc, PreparationService.FormatTimerDeadline(deadline));
                 }
                 else if (action == "generate" || action == "test")
                 {
