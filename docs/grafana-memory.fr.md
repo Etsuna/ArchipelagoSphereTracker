@@ -1,13 +1,13 @@
 # Mémoire et notifications dans Grafana
 
-Le dashboard AST comporte deux nouvelles sections : **Memory & SQLite** et
-**Notification backlog & collector**. Les 61 panneaux existants sont conservés.
-Les 15 nouveaux panneaux utilisent uniquement des métriques déjà exposées par le
-bot corrigé : aucun redéploiement supplémentaire du bot n'est nécessaire.
+Le dashboard AST comporte les sections **Memory & SQLite** et
+**Notification backlog & collector**. Les panneaux existants sont conservés.
+Le détail des notifications suspendues par destination nécessite la version du
+bot exposant `ast_notification_deliveries_suspended`.
 
 ## Importer la version préparée
 
-Le fichier `artifacts/Grafana-AST-memory-v2.json` est un dashboard complet au même
+Le fichier `wiki/Grafana-Dashboard.json` est un dashboard complet au même
 format `dashboard.grafana.app/v2` que l'export fourni. Il conserve les panneaux,
 filtres, référence de source Prometheus et identité de cet export.
 
@@ -62,6 +62,45 @@ Le dashboard de référence inclut `suspended` dans la courbe des livraisons non
 terminées et dans la tendance du backlog. Un passage de `pending` à `suspended`
 ne doit pas être interprété comme un envoi réussi. Le nombre de salons suspendus
 est disponible via `ast_notification_destinations_suspended`.
+
+
+## Identifier les serveurs et salons/fils suspendus
+
+Le panneau **Suspended notifications by destination**, dans **Notification
+backlog & collector**, liste le bot, l’instance, le serveur, le salon ou fil,
+le nombre de notifications suspendues et les deux IDs Discord. Un clic sur la
+destination ouvre Discord. Les noms viennent du cache Discord du bot, sans appel
+réseau supplémentaire. Si un nom est inconnu, les IDs restent exploitables.
+
+Cette vue nécessite le redéploiement du bot avec la nouvelle métrique et
+l’import du fichier `wiki/Grafana-Dashboard.json`. Attendez ensuite une collecte
+SQLite et un scrape Prometheus. La métrique globale `ast_event_deliveries`
+reste inchangée et ne permet pas, seule, de retrouver une destination.
+
+Pour créer uniquement ce panneau dans un dashboard existant : visualisation
+**Table**, source **Prometheus**, requête de type **Instant**, format **Table** :
+
+```promql
+sort_desc(ast_notification_deliveries_suspended{
+  job=~"${ast_job:regex}",
+  instance=~"${ast_instance:regex}"
+} > 0)
+```
+
+Sans les variables du dashboard, utilisez simplement :
+
+```promql
+sort_desc(ast_notification_deliveries_suspended > 0)
+```
+
+Les destinations résolues disparaissent de cette vue après la prochaine collecte.
+Seules les suspensions actives sont publiées ; les anciennes étiquettes sont
+retirées, notamment lors d’un changement de nom. Cette vue expose uniquement
+les notifications Discord, sans données de joueurs ni contenu de messages.
+
+Un tableau vide correspond à l’absence de suspensions actives **ou** à une
+métrique pas encore disponible : vérifiez d’abord le build et la fraîcheur de
+la collecte, puis le compteur global de suspensions.
 
 ## Lire les résultats correctement
 

@@ -328,7 +328,9 @@ if (args.Length == 0)
             MetricsExporter.ResolveChannelName = (gid, cid) =>
             {
                 var g = Declare.Client.GetGuild(ulong.Parse(gid));
-                var ch = g?.GetChannel(ulong.Parse(cid));
+                var channelId = ulong.Parse(cid);
+                IChannel? ch = Declare.Client.GetChannel(channelId)
+                    ?? (IChannel?)g?.GetChannel(channelId) ?? g?.GetThreadChannel(channelId);
                 return ch?.Name;
             };
 

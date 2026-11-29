@@ -264,6 +264,10 @@ public sealed class TrackingDeliveryAccessTests
         Assert.Contains("ast_event_deliveries{state=\"suspended\"} 1", metrics);
         Assert.Contains("ast_event_deliveries{state=\"pending\"} 0", metrics);
         Assert.Contains("ast_event_deliveries{state=\"delivered\"} 0", metrics);
+        var detail = Assert.Single(SuspendedDestinationSamples(metrics));
+        Assert.Contains("guild_id=\"g\"", detail);
+        Assert.Contains("channel_id=\"c\"", detail);
+        Assert.EndsWith(" 1", detail);
         var probe = Assert.IsType<TrackingAccessProbe>(await TrackingDeliveryAccessPolicy.ClaimProbeAsync(Now.AddMinutes(15), default));
         await TrackingDeliveryAccessPolicy.CompleteProbeAsync(probe, Now.AddMinutes(15), null, default);
         await MetricsExporter.CollectOnce();
@@ -273,6 +277,68 @@ public sealed class TrackingDeliveryAccessTests
         Assert.Contains("ast_notification_destinations_suspended 0", metrics);
         Assert.Contains("ast_event_deliveries{state=\"suspended\"} 0", metrics);
         Assert.Contains("ast_event_deliveries{state=\"pending\"} 1", metrics);
+        Assert.Empty(SuspendedDestinationSamples(metrics));
+    }
+
+    [Fact]
+    public async Task Suspended_destination_metrics_identify_threads_and_remove_stale_names_and_destinations()
+    {
+        using var database = new TestDatabaseScope();
+        await QueueAsync("thread", 3);
+        await QueueAsync("unavailable", 2);
+        await QueueAsync("healthy", 4);
+        await QueueAsync("other-type", 1);
+        await SuspendAsync("thread");
+        await SuspendAsync("unavailable");
+        await ExecuteAsync("UPDATE EventDeliveries SET DestinationType='Other',Status='Suspended' WHERE DestinationId='other-type';");
+        // The notification destination can differ from the source tracking channel.
+        await ExecuteAsync("UPDATE EventDeliveries SET DestinationId='actual-thread' WHERE DestinationId='thread';");
+        var previousGuildResolver = MetricsExporter.ResolveGuildName;
+        var previousChannelResolver = MetricsExporter.ResolveChannelName;
+        try
+        {
+            var threadName = "A thread";
+            MetricsExporter.ResolveGuildName = guild => guild == "g" ? "Test server" : null;
+            MetricsExporter.ResolveChannelName = (guild, channel) => channel == "actual-thread" ? threadName : null;
+            await MetricsExporter.CollectOnce();
+            var samples = SuspendedDestinationSamples(await ExportMetricsAsync());
+            Assert.Equal(2, samples.Length);
+            var thread = Assert.Single(samples, line => line.Contains("channel_id=\"actual-thread\""));
+            Assert.Contains("guild_id=\"g\"", thread);
+            Assert.Contains("guild_name=\"Test server\"", thread);
+            Assert.Contains("channel_name=\"A thread\"", thread);
+            Assert.EndsWith(" 3", thread);
+            var unavailable = Assert.Single(samples, line => line.Contains("channel_id=\"unavailable\""));
+            Assert.Contains("channel_name=\"unknown\"", unavailable);
+            Assert.EndsWith(" 2", unavailable);
+            Assert.Equal(10, await TestDatabaseScope.CountRowsAsync("EventDeliveries"));
+
+            threadName = "Renamed thread";
+            await MetricsExporter.CollectOnce();
+            samples = SuspendedDestinationSamples(await ExportMetricsAsync());
+            Assert.Equal(2, samples.Length);
+            Assert.DoesNotContain(samples, line => line.Contains("channel_name=\"A thread\""));
+            Assert.Contains(samples, line => line.Contains("channel_name=\"Renamed thread\""));
+
+            await ExecuteAsync("DELETE FROM TrackedRooms WHERE GuildId='g' AND ChannelId='thread';");
+            await MetricsExporter.CollectOnce();
+            Assert.Contains("channel_id=\"unavailable\"", Assert.Single(SuspendedDestinationSamples(await ExportMetricsAsync())));
+        }
+        finally
+        {
+            MetricsExporter.ResolveGuildName = previousGuildResolver;
+            MetricsExporter.ResolveChannelName = previousChannelResolver;
+        }
+    }
+
+    private static string[] SuspendedDestinationSamples(string metrics)
+        => metrics.Split('\n').Where(line => line.StartsWith("ast_notification_deliveries_suspended{", StringComparison.Ordinal)).ToArray();
+
+    private static async Task<string> ExportMetricsAsync()
+    {
+        using var stream = new MemoryStream();
+        await Prometheus.Metrics.DefaultRegistry.CollectAndExportAsTextAsync(stream);
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     internal static async Task QueueAsync(string channel, int count)

@@ -114,3 +114,13 @@ Pour le total **non terminé**, utiliser `state=~"pending|delivering|failed|susp
 Un déplacement de `pending` vers `suspended` ne constitue pas une livraison.
 Les logs signalent la suspension et le retour de l'accès ; le dashboard de
 référence conserve les suspensions dans l'historique du backlog.
+
+### Détail par destination dans Grafana
+
+La métrique `ast_notification_deliveries_suspended` donne le nombre suspendu
+par destination Discord avec `guild_id`, `guild_name`, `channel_id` et
+`channel_name`. Pour un fil, `channel_id` est l’ID du fil. Les noms inconnus
+n’empêchent pas d’utiliser les IDs. Les destinations reprises sont retirées à
+la collecte suivante. Voir le panneau **Suspended notifications by destination**
+dans `wiki/Grafana-Dashboard.json` et les instructions de
+[configuration Grafana](grafana-memory.fr.md#identifier-les-serveurs-et-salonsfils-suspendus).

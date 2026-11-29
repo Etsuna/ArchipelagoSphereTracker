@@ -7907,6 +7907,233 @@
           "version": "13.0.1+security-01"
         }
       }
+    },
+    "panel-86": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "expr": "sort_desc(ast_notification_deliveries_suspended{job=~\"${ast_job:regex}\",instance=~\"${ast_instance:regex}\"} > 0)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {
+                      "Time": true,
+                      "__name__": true
+                    },
+                    "indexByName": {
+                      "job": 0,
+                      "instance": 1,
+                      "guild_name": 2,
+                      "channel_name": 3,
+                      "Value": 4,
+                      "guild_id": 5,
+                      "channel_id": 6
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "Current suspended Discord notifications by server and channel/thread. Click the destination to open Discord. Unknown names mean the destination is absent from the bot cache; IDs remain available. Updated by the database metrics collector. No data means no current suspension or an older bot without this metric. Filtered only by AST job/instance, not the selected room.",
+        "id": 86,
+        "links": [],
+        "title": "Suspended notifications by destination",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "align": "auto",
+                  "cellOptions": {
+                    "type": "auto"
+                  },
+                  "footer": {
+                    "reducers": []
+                  },
+                  "inspect": false
+                },
+                "decimals": 0,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                },
+                "noValue": "—"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "job"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Bot"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "instance"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Instance"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "guild_name"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Server"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "channel_name"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Channel / thread"
+                    },
+                    {
+                      "id": "links",
+                      "value": [
+                        {
+                          "title": "Open Discord channel / thread",
+                          "targetBlank": true,
+                          "url": "https://discord.com/channels/${__data.fields[\"guild_id\"]}/${__data.fields[\"channel_id\"]}"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Suspended notifications"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "short"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 180
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "guild_id"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Guild ID"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 205
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "channel_id"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Channel / thread ID"
+                    },
+                    {
+                      "id": "links",
+                      "value": [
+                        {
+                          "title": "Open Discord channel / thread",
+                          "targetBlank": true,
+                          "url": "https://discord.com/channels/${__data.fields[\"guild_id\"]}/${__data.fields[\"channel_id\"]}"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 205
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true,
+              "sortBy": [
+                {
+                  "displayName": "Suspended notifications",
+                  "desc": true
+                }
+              ]
+            }
+          },
+          "version": "13.0.1+security-01"
+        }
+      }
     }
   },
   "layout": {
@@ -8362,12 +8589,25 @@
                     "spec": {
                       "element": {
                         "kind": "ElementReference",
+                        "name": "panel-86"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 12
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
                         "name": "panel-84"
                       },
                       "height": 6,
                       "width": 24,
                       "x": 0,
-                      "y": 12
+                      "y": 21
                     }
                   }
                 ]

@@ -136,6 +136,11 @@ public static class MetricsExporter
         "ast_notification_destinations_suspended",
         "Discord notification destinations suspended after repeated access failures.");
 
+    private static readonly Gauge SuspendedDeliveriesByDestination = Metrics.CreateGauge(
+        "ast_notification_deliveries_suspended",
+        "Suspended Discord notifications per destination channel or thread; only active suspensions are published.",
+        new[] { "guild_id", "guild_name", "channel_id", "channel_name" });
+
     private static readonly Gauge PortalTokens = Metrics.CreateGauge(
         "ast_portal_tokens",
         "Portal tokens by bounded lifecycle state.",
@@ -186,6 +191,7 @@ public static class MetricsExporter
     private static Dictionary<string, Gauge.Child> _aliasChoice = new();
 
     private static Dictionary<string, Gauge.Child> _lastItemsChecked = new();
+    private static Dictionary<string, Gauge.Child> _suspendedDeliveriesByDestination = new();
 
     public static Task StartAsync(CancellationToken token)
     {
@@ -247,6 +253,7 @@ public static class MetricsExporter
         var curAliasChoice = new Dictionary<string, Gauge.Child>(StringComparer.Ordinal);
 
         var curLastItemsChecked = new Dictionary<string, Gauge.Child>(StringComparer.Ordinal);
+        var curSuspendedDeliveries = new Dictionary<string, Gauge.Child>(StringComparer.Ordinal);
         var trackedGuildIds = new HashSet<string>(StringComparer.Ordinal);
         var trackedRoomCount = 0;
         var trackedSlotCount = 0;
@@ -430,6 +437,30 @@ public static class MetricsExporter
             ct).ConfigureAwait(false);
         SuspendedNotificationDestinations.Set(await ReadCountAsync(conn,
             "SELECT COUNT(*) FROM NotificationDeliveryStates WHERE SuspendedAtUtc IS NOT NULL;", ct).ConfigureAwait(false));
+        using (var command = conn.CreateCommand())
+        {
+            // Keep the IN predicate aligned with the unfinished-delivery partial
+            // index so the growing delivered history is not scanned for this view.
+            command.CommandText = @"
+                SELECT event.GuildId, delivery.DestinationId, COUNT(*)
+                FROM EventDeliveries delivery
+                JOIN TrackingEvents event ON event.Id=delivery.EventId
+                WHERE delivery.DestinationType='DiscordNotificationV2'
+                  AND delivery.Status IN ('Pending','Delivering','Failed','Suspended')
+                  AND delivery.Status='Suspended'
+                GROUP BY event.GuildId,delivery.DestinationId;";
+            using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var guild = reader.GetString(0);
+                var channel = reader.GetString(1);
+                var labels = new[] { guild, ResolveGuildName(guild) ?? "unknown",
+                    channel, ResolveChannelName(guild, channel) ?? "unknown" };
+                var child = SuspendedDeliveriesByDestination.WithLabels(labels);
+                child.Set(reader.GetInt64(2));
+                curSuspendedDeliveries[System.Text.Json.JsonSerializer.Serialize(labels)] = child;
+            }
+        }
         await SetGroupedGaugeAsync(
             conn,
             @"SELECT CASE
@@ -471,6 +502,12 @@ public static class MetricsExporter
             UnpublishMissing(_aliasChoice, curAliasChoice);
 
             UnpublishMissing(_lastItemsChecked, curLastItemsChecked);
+
+            // Remove resolved destinations and old names from the collector as
+            // well as the export, keeping this detail metric bounded over time.
+            foreach (var previous in _suspendedDeliveriesByDestination)
+                if (!curSuspendedDeliveries.ContainsKey(previous.Key)) previous.Value.Remove();
+            _suspendedDeliveriesByDestination = curSuspendedDeliveries;
 
             _channelInfo = curChannelInfo;
             _channelLastCheck = curChannelLastCheck;
