@@ -11,6 +11,10 @@
 		<AssemblyVersion>$(Version)</AssemblyVersion>
 	</PropertyGroup>
 
+	<PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+		<DefineConstants>$(DefineConstants);AST_SINGLE_FILE</DefineConstants>
+	</PropertyGroup>
+
 	<ItemGroup>
 		<PackageReference Include="Avalonia" Version="12.2.0" />
 		<PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
@@ -22,7 +26,6 @@
 		<PackageReference Include="prometheus-net" Version="8.2.1" />
 		<PackageReference Include="prometheus-net.AspNetCore" Version="8.2.1" />
 		<PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
-		<PackageReference Include="System.Runtime" Version="4.3.1" />
 		<PackageReference Include="YamlDotNet" Version="18.1.0" />
 	</ItemGroup>
 
