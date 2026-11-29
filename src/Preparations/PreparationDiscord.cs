@@ -538,7 +538,7 @@ public static class PreparationDiscord
         if (current?.Id != room.Id || current.Schedule is not { State:"Scheduled" } schedule ||
             schedule.Deadline != room.Schedule?.Deadline) return;
         var message = string.Format(previousDeadline == null ? Resource.PrepTimerSetNotice : Resource.PrepTimerChangedNotice,
-            PreparationService.FormatTimerDeadline(schedule.Deadline), schedule.Deadline.ToUnixTimeSeconds());
+            schedule.Deadline.ToUnixTimeSeconds());
         var target = await ResolveMessageChannelAsync(room.ChannelId);
         await target.SendMessageAsync(message, allowedMentions:AllowedMentions.None);
     }

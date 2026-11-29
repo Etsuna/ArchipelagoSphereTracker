@@ -2893,8 +2893,8 @@ Vous êtes inscrits, mais vous n’avez pas encore envoyé de YAML. Merci d’en
   <data name="PrepTimerSavedUtc" xml:space="preserve"><value>Génération programmée pour {0} UTC.</value></data>
   <data name="PrepCurrentLocalTime" xml:space="preserve"><value>Heure locale actuelle :</value></data>
   <data name="PrepTimerConfirm" xml:space="preserve"><value>Programmer la génération pour {0} ?</value></data>
-  <data name="PrepTimerSetNotice" xml:space="preserve"><value>📅 Date limite fixée au {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
-  <data name="PrepTimerChangedNotice" xml:space="preserve"><value>📅 Date limite modifiée. Nouvelle échéance au {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
+  <data name="PrepTimerSetNotice" xml:space="preserve"><value>📅 Date limite fixée au &lt;t:{0}:F&gt; (&lt;t:{0}:R&gt;).</value></data>
+  <data name="PrepTimerChangedNotice" xml:space="preserve"><value>📅 Date limite modifiée. Nouvelle échéance : &lt;t:{0}:F&gt; (&lt;t:{0}:R&gt;).</value></data>
   <data name="PrepTimerValidate" xml:space="preserve"><value>Valider</value></data>
   <data name="PrepWebHostSessionSave" xml:space="preserve"><value>Enregistrer l’identifiant</value></data>
   <data name="PrepWebHostSessionRemove" xml:space="preserve"><value>Supprimer l’identifiant</value></data>

@@ -3331,8 +3331,8 @@ You are registered, but you have not uploaded any YAML files yet. Please upload 
   <data name="PrepTimerSavedUtc" xml:space="preserve"><value>Generation scheduled for {0} UTC.</value></data>
   <data name="PrepCurrentLocalTime" xml:space="preserve"><value>Current local time:</value></data>
   <data name="PrepTimerConfirm" xml:space="preserve"><value>Schedule generation for {0}?</value></data>
-  <data name="PrepTimerSetNotice" xml:space="preserve"><value>📅 Deadline set to {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
-  <data name="PrepTimerChangedNotice" xml:space="preserve"><value>📅 Deadline changed. New deadline on {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
+  <data name="PrepTimerSetNotice" xml:space="preserve"><value>📅 Deadline set to &lt;t:{0}:F&gt; (&lt;t:{0}:R&gt;).</value></data>
+  <data name="PrepTimerChangedNotice" xml:space="preserve"><value>📅 Deadline changed. New deadline: &lt;t:{0}:F&gt; (&lt;t:{0}:R&gt;).</value></data>
   <data name="PrepTimerValidate" xml:space="preserve"><value>Confirm</value></data>
   <data name="PrepWebHostSessionSave" xml:space="preserve"><value>Save user ID</value></data>
   <data name="PrepWebHostSessionRemove" xml:space="preserve"><value>Remove user ID</value></data>
