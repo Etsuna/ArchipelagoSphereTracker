@@ -9104,7 +9104,15 @@ namespace ArchipelagoSphereTracker.src.Resources {
         internal static string PrepEveryoneReady { get { return ResourceManager.GetString("PrepEveryoneReady", resourceCulture); } }
         internal static string PrepTimerDisable { get { return ResourceManager.GetString("PrepTimerDisable", resourceCulture); } }
         internal static string PrepTimerSavedUtc { get { return ResourceManager.GetString("PrepTimerSavedUtc", resourceCulture); } }
-        internal static string PrepCurrentUtc { get { return ResourceManager.GetString("PrepCurrentUtc", resourceCulture); } }
+        internal static string PrepCurrentLocalTime { get { return ResourceManager.GetString("PrepCurrentLocalTime", resourceCulture); } }
+        internal static string PrepWebHostSessionSave { get { return ResourceManager.GetString("PrepWebHostSessionSave", resourceCulture); } }
+        internal static string PrepWebHostSessionRemove { get { return ResourceManager.GetString("PrepWebHostSessionRemove", resourceCulture); } }
+        internal static string PrepWebHostSessionSetBy { get { return ResourceManager.GetString("PrepWebHostSessionSetBy", resourceCulture); } }
+        internal static string PrepWebHostSessionSetUnknown { get { return ResourceManager.GetString("PrepWebHostSessionSetUnknown", resourceCulture); } }
+        internal static string PrepWebHostSessionAlreadySet { get { return ResourceManager.GetString("PrepWebHostSessionAlreadySet", resourceCulture); } }
+        internal static string PrepWebHostSessionRemoved { get { return ResourceManager.GetString("PrepWebHostSessionRemoved", resourceCulture); } }
+        internal static string PrepWebHostSessionRemoveConfirm { get { return ResourceManager.GetString("PrepWebHostSessionRemoveConfirm", resourceCulture); } }
+        internal static string PrepTimerValidate { get { return ResourceManager.GetString("PrepTimerValidate", resourceCulture); } }
         internal static string PrepTimerConfirm { get { return ResourceManager.GetString("PrepTimerConfirm", resourceCulture); } }
         internal static string PrepTimerDeadline { get { return ResourceManager.GetString("PrepTimerDeadline", resourceCulture); } }
         internal static string PrepTimerSetNotice { get { return ResourceManager.GetString("PrepTimerSetNotice", resourceCulture); } }

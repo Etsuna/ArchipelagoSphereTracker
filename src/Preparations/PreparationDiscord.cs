@@ -296,7 +296,7 @@ public static class PreparationDiscord
             var modal = new ModalBuilder().WithTitle(Resource.PrepTitle)
                 .WithCustomId($"astprep-modal:{target}:{(trackInThread ? "Thread" : "Channel")}")
                 .AddTextInput(Resource.PrepName, "name", TextInputStyle.Short, maxLength:80, required:true)
-                .AddTextInput(Text("PrepWebHost"),"webhost",TextInputStyle.Short,placeholder:"https://archipelago.gg",maxLength:250,required:false,value:choice.WebHost);
+                .AddTextInput(Text("PrepWebHost"),"webhost",TextInputStyle.Short,placeholder:PreparationWebHost.DefaultOrigin,maxLength:250,required:true,value:string.IsNullOrWhiteSpace(choice.WebHost) ? PreparationWebHost.DefaultOrigin : choice.WebHost);
             await interaction.RespondWithModalAsync(modal.Build());
             return;
         }
@@ -323,9 +323,10 @@ public static class PreparationDiscord
         if (action is not ("generate" or "deliver")) return false;
         var service = PreparationService.Instance;
         var room = await service.GetAsync(guild.ToString(), channel.ToString());
-        if (room is not { NeedsWebHostSession: true } || (expectedRoom != null && room.Id != expectedRoom)) return false;
-        if (action == "deliver" &&
-            (room.State != PreparationState.Generated || await service.GetHostingSessionAsync(room) != null)) return false;
+        if (room == null || (!room.NeedsWebHostSession && !(room.Hosting == null && room.CanEdit)) ||
+            (expectedRoom != null && room.Id != expectedRoom)) return false;
+        if (action == "deliver" && room.State != PreparationState.Generated) return false;
+        if (await service.GetHostingSessionAsync(room) != null) return false;
         if (await AuthorizeAsync(guild, channel, interaction.User) == null ||
             !await service.CanManageAsync(room.GuildId, room.ChannelId, interaction.User.Id.ToString()))
         {
@@ -334,7 +335,7 @@ public static class PreparationDiscord
         }
 
         var components = new ComponentBuilder()
-            .WithButton(Resource.PrepWebHostSessionLink, style:ButtonStyle.Link, url:PreparationWebHost.SessionPage(room.Hosting!.Origin))
+            .WithButton(Resource.PrepWebHostSessionLink, style:ButtonStyle.Link, url:PreparationWebHost.SessionPage(room.Hosting?.Origin ?? PreparationWebHost.DefaultOrigin))
             .WithButton(Resource.PrepWebHostSessionEnter, $"astprep-webhost:{action}:{room.Id}", ButtonStyle.Primary);
         await interaction.RespondAsync(Resource.PrepWebHostSessionPrompt, components:components.Build(), ephemeral:true);
         return true;
@@ -346,7 +347,8 @@ public static class PreparationDiscord
         if (parts.Length != 3 || parts[1] is not ("generate" or "deliver") ||
             component.GuildId is not { } guild || component.ChannelId is not { } channel ||
             await AuthorizeAsync(guild, channel, component.User) == null ||
-            (await PreparationService.Instance.GetAsync(guild.ToString(), channel.ToString())) is not { NeedsWebHostSession:true } room ||
+            (await PreparationService.Instance.GetAsync(guild.ToString(), channel.ToString())) is not { } room ||
+            (!room.NeedsWebHostSession && !(room.Hosting == null && room.CanEdit)) ||
             room.Id != parts[2] || !await PreparationService.Instance.CanManageAsync(room.GuildId, room.ChannelId, component.User.Id.ToString()))
         {
             await component.RespondAsync(Resource.AstSetupThisSessionExpiredOrDoesNotBelongToYou, ephemeral:true);
@@ -416,8 +418,8 @@ public static class PreparationDiscord
         if (Declare.Client.GetGuild(channel.GuildId)?.CurrentUser is not { } bot || !CanPostBoard(bot, channel))
             throw new PreparationException(Resource.PrepChannelUnavailable);
         if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > 80) throw new PreparationException(Resource.PrepInvalidSettings);
-        var hostingOrigin = PreparationWebHost.ParseOrigin(webHost);
-        if (hostingOrigin != null && !trackInThread &&
+        webHost = PreparationWebHost.ParseCreationOrigin(webHost).AbsoluteUri;
+        if (!trackInThread &&
             await DatabaseCommands.CheckIfChannelExistsAsync(guild,channelId,"ChannelsAndUrlsTable"))
             throw new PreparationException(Resource.URLAlreadySet);
         await using var audit = await SecurityAuditScope.StartAsync(SecurityAuditSource.Discord, owner.Id.ToString(), guild, channelId, SecurityAuditAction.RoomAdd);
@@ -454,6 +456,8 @@ public static class PreparationDiscord
         await using var audit = await SecurityAuditScope.StartAsync(source, user, guild, channel,
             action is "generate" or "test" ? SecurityAuditAction.Generation : SecurityAuditAction.RoomSettingsUpdate);
         var message = Resource.PrepSaved;
+        if (action == "generate" && (await service.GetAsync(guild, channel))?.Hosting == null)
+            await service.SaveWebHostSessionAsync(guild, channel, user, webHostUserId, expectedRoom, actor.Nickname ?? actor.Username);
         if (action == "remind") await RemindAsync(guild, channel, actor.Id.ToString());
         else if (action == "deliver") await RetryDeliveryAsync(guild, channel, actor.Id.ToString(), webHostUserId, expectedRoom);
         else if (action == "manual-delivery") await service.FinishHostingManuallyAsync(guild,channel,user);

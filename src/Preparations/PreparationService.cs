@@ -115,7 +115,17 @@ public sealed partial class PreparationService
             hostReader.IsDBNull(2) ? null : hostReader.GetString(2),
             JsonSerializer.Deserialize<Dictionary<int,string>>(hostReader.GetString(3)) ?? [],hostReader.GetInt32(4) != 0,
             hostReader.IsDBNull(5) ? null : hostReader.GetString(5),hostReader.GetInt32(6) != 0) : null;
-        return room with { Participants = participants, Files = files, LastRunStatus = lastRunStatus, Schedule = schedule, Hosting = hosting };
+        hostReader.Close();
+        using var credentialQuery = Query(connection, """
+            SELECT owner.UserId,owner.DisplayName FROM PreparationHostingCredentials credential
+            LEFT JOIN PreparationHostingCredentialOwners owner ON owner.PreparationId=credential.PreparationId
+            WHERE credential.PreparationId=@id
+            """, ("@id", room.Id));
+        using var credentialReader = await credentialQuery.ExecuteReaderAsync();
+        var credential = await credentialReader.ReadAsync() ? new PreparationHostingCredential(
+            credentialReader.IsDBNull(0) ? null : credentialReader.GetString(0),
+            credentialReader.IsDBNull(1) ? null : credentialReader.GetString(1)) : null;
+        return room with { Participants = participants, Files = files, LastRunStatus = lastRunStatus, Schedule = schedule, Hosting = hosting, HostingCredential = credential };
     }
 
     public async Task<PreparationRoom> CreateAsync(string guild, string parent, string channel, string owner, string title, bool isPrivate,
@@ -399,7 +409,7 @@ public sealed partial class PreparationService
     }
 
     public async Task GenerateAsync(string guild, string channel, string actor, bool skipBalancing, bool testOnly = false,
-        string? webHostUserId = null, string? expectedRoom = null)
+        string? webHostUserId = null, string? expectedRoom = null, string? actorDisplayName = null)
     {
         var runId = Guid.NewGuid().ToString("N");
         PreparationRoom? frozen = null;
@@ -409,7 +419,7 @@ public sealed partial class PreparationService
             if (testOnly ? room.Files.Count == 0 || room.Files.Any(file => file.Validation != "Valid") : !room.CanGenerate)
                 throw new PreparationException(Resource.PrepNotEveryoneReady);
             if (!testOnly && room.NeedsWebHostSession)
-                await SaveHostingCredentialAsync(connection, room, webHostUserId);
+                await SaveHostingCredentialAsync(connection, room, webHostUserId, actor, actorDisplayName);
             frozen = room;
             await Execute(connection, """
                 INSERT INTO PreparationRuns(Id,PreparationId,SnapshotJson,State,CreatedAtUtc) VALUES(@run,@id,@snapshot,'Validating',@now)
@@ -432,7 +442,7 @@ public sealed partial class PreparationService
             case "close": await SetStateAsync(guild, channel, actor, PreparationState.Closed); break;
             case "reopen": await SetStateAsync(guild, channel, actor, PreparationState.Open); break;
             case "cancel": await SetStateAsync(guild, channel, actor, PreparationState.Cancelled); break;
-            case "generate": await GenerateAsync(guild, channel, actor, skipBalancing, webHostUserId:webHostUserId, expectedRoom:expectedRoom); break;
+            case "generate": await GenerateAsync(guild, channel, actor, skipBalancing, webHostUserId:webHostUserId, expectedRoom:expectedRoom, actorDisplayName:displayName); break;
             case "test": await GenerateAsync(guild, channel, actor, skipBalancing, testOnly:true); break;
             default: throw new PreparationException(Resource.PrepInvalidSettings);
         }
@@ -470,8 +480,6 @@ public sealed partial class PreparationService
                 ("@error", result.Success ? null : result.Message), ("@id", frozen.Id), ("@run", runId));
             await Execute(connection, "UPDATE PreparationRuns SET State=@state WHERE Id=@run", ("@state", result.Success ? (testOnly ? "Validated" : "Generated") : "Failed"), ("@run", runId));
             if (!result.Success) await Execute(connection, "UPDATE PreparationSchedules SET State='Failed' WHERE PreparationId=@id AND State='Started'", ("@id",frozen.Id));
-            if (!result.Success && !testOnly && frozen.NeedsWebHostSession)
-                await ClearHostingCredentialAsync(connection, frozen.Id);
             if (result.Success && !testOnly && frozen.Hosting != null)
                 await Execute(connection, "UPDATE PreparationHosting SET SlotOwnersJson=@owners WHERE PreparationId=@id",
                     ("@id",frozen.Id),("@owners",JsonSerializer.Serialize(ResolveSlotOwners(frozen.Files,result.SlotFiles))));
@@ -562,12 +570,6 @@ public sealed partial class PreparationService
     {
         await Db.WriteAsync(async connection =>
         {
-            await Execute(connection, """
-                DELETE FROM PreparationHostingCredentials WHERE PreparationId IN (
-                    SELECT room.Id FROM RoomPreparations room WHERE room.State IN ('Validating','Generating')
-                    AND NOT EXISTS (SELECT 1 FROM PreparationSchedules schedule
-                        WHERE schedule.PreparationId=room.Id AND schedule.State='Scheduled'))
-                """);
             await Execute(connection, "UPDATE PreparationSchedules SET State='Interrupted' WHERE State='Started' AND PreparationId IN (SELECT Id FROM RoomPreparations WHERE State IN ('Validating','Generating'))");
             await Execute(connection, "UPDATE RoomPreparations SET State='Closed',LastError=@e WHERE State IN ('Validating','Generating')", ("@e", Resource.PrepInterrupted));
             await Execute(connection, "UPDATE RoomPreparations SET State='Generated',LastError=@e WHERE State='Attaching'", ("@e", Resource.PrepInterrupted));
@@ -738,7 +740,6 @@ public sealed partial class PreparationService
     internal Task SaveHostedRoomAsync(PreparationRoom room, string url) => Db.WriteAsync(async connection =>
     {
         await Execute(connection, "UPDATE PreparationHosting SET RoomUrl=@url WHERE PreparationId=@id", ("@id",room.Id),("@url",url));
-        await ClearHostingCredentialAsync(connection, room.Id);
     });
 
     internal Task SaveWebHostUploadAsync(PreparationRoom room, string? seed) => Db.WriteAsync(connection =>

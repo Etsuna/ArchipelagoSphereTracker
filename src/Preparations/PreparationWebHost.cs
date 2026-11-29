@@ -4,6 +4,11 @@ using ArchipelagoSphereTracker.src.Resources;
 
 internal static class PreparationWebHost
 {
+    internal const string DefaultOrigin = "https://archipelago.gg";
+
+    internal static Uri ParseCreationOrigin(string? value)
+        => ParseOrigin(string.IsNullOrWhiteSpace(value) ? DefaultOrigin : value)!;
+
     internal sealed record SharedSession(string? SeedId, bool UploadStarted, Func<string?,Task> SaveUploadAsync);
 
     internal static string SessionPage(string origin) => new Uri(new Uri(origin), "/session").AbsoluteUri;

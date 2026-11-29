@@ -3290,10 +3290,10 @@ You are registered, but you have not uploaded any YAML files yet. Please upload 
   <data name="NotificationSettingsSaved" xml:space="preserve"><value>Room notification settings updated.</value></data>
   <data name="NotificationSettingsInvalid" xml:space="preserve"><value>Invalid notification settings or room no longer tracked.</value></data>
   <data name="PrepTimer" xml:space="preserve"><value>Generation timer</value></data>
-  <data name="PrepTimerDeadline" xml:space="preserve"><value>UTC date and time (YYYY-MM-DD HH:mm)</value></data>
-  <data name="PrepTimerHelp" xml:space="preserve"><value>UTC date as YYYY-MM-DD HH:mm, within the next 30 days. Leave empty to disable the timer.</value></data>
+  <data name="PrepTimerDeadline" xml:space="preserve"><value>Local date and time</value></data>
+  <data name="PrepTimerHelp" xml:space="preserve"><value>Use your computer’s time zone, within the next 30 days. Leave empty to disable the timer.</value></data>
   <data name="PrepTimerPolicy" xml:space="preserve"><value>At the deadline, only ready participants with all YAML files validated are included. Others are excluded from this generation. Automatic reminders are sent 24 hours, 6 hours and 1 hour before the deadline.</value></data>
-  <data name="PrepTimerInvalid" xml:space="preserve"><value>Enter a future UTC date and time as YYYY-MM-DD HH:mm, within the next 30 days.</value></data>
+  <data name="PrepTimerInvalid" xml:space="preserve"><value>Choose a valid future local date and time within the next 30 days.</value></data>
   <data name="PrepDeadlineReached" xml:space="preserve"><value>The preparation deadline has been reached. Please wait for automatic generation or ask an organizer to change the timer.</value></data>
   <data name="PrepTimerEmpty" xml:space="preserve"><value>Scheduled generation stopped: no ready participant has a fully validated set of YAML files. The organizers can correct the preparation and generate manually or set another deadline.</value></data>
   <data name="PrepTimerStarted" xml:space="preserve"><value>Scheduled generation started with {0} ready participants. {1} incomplete participants were excluded from this generation.</value></data>
@@ -3309,7 +3309,7 @@ You are registered, but you have not uploaded any YAML files yet. Please upload 
   <data name="PrepManualTrack" xml:space="preserve"><value>After hosting the ZIP, use /add-url to start tracking.</value></data>
   <data name="PrepManualTrackInChannel" xml:space="preserve"><value>After hosting, run /add-url here and select the current channel for tracking.</value></data>
   <data name="PrepManualTrackInThread" xml:space="preserve"><value>After hosting, run /add-url here and select a new public thread for tracking.</value></data>
-  <data name="PrepWebHost" xml:space="preserve"><value>WebHost URL (optional)</value></data>
+  <data name="PrepWebHost" xml:space="preserve"><value>WebHost URL (required)</value></data>
   <data name="PrepWebHostInvalid" xml:space="preserve"><value>Enter a WebHost origin using HTTPS, such as https://archipelago.gg.</value></data>
   <data name="PrepWebHostBoard" xml:space="preserve"><value>Automatic hosting on {0}</value></data>
   <data name="PrepWebHostFailed" xml:space="preserve"><value>Automatic hosting or tracking could not be completed. You can retry or finish manually with the ZIP.</value></data>
@@ -3320,17 +3320,25 @@ You are registered, but you have not uploaded any YAML files yet. Please upload 
   <data name="PrepWebHostSessionLabel" xml:space="preserve"><value>WebHost user ID</value></data>
   <data name="PrepWebHostSessionLink" xml:space="preserve"><value>Open the WebHost session page</value></data>
   <data name="PrepWebHostSessionEnter" xml:space="preserve"><value>Enter my user ID</value></data>
-  <data name="PrepWebHostSessionPrompt" xml:space="preserve"><value>Copy your unique ID from the WebHost session page and enter it here to host the room in your session.</value></data>
-  <data name="PrepWebHostSessionRequired" xml:space="preserve"><value>Your WebHost user ID is required for automatic hosting.</value></data>
+  <data name="PrepWebHostSessionPrompt" xml:space="preserve"><value>Required to generate or schedule with this WebHost. Copy your unique ID from its session page to associate the seed and room with your session and manage them.</value></data>
+  <data name="PrepWebHostSessionRequired" xml:space="preserve"><value>Enter your WebHost user ID before generating or confirming the timer. This lets you retain control of the seed and room.</value></data>
   <data name="PrepWebHostSessionInvalid" xml:space="preserve"><value>Copy the unique ID shown on the WebHost session page. It must be in UUID format.</value></data>
   <data name="PrepWebHostSessionChanged" xml:space="preserve"><value>The upload already started in another WebHost session. Enter the original user ID or finish manually with the ZIP.</value></data>
-  <data name="PrepWebHostScheduleAfterCreation" xml:space="preserve"><value>When using a WebHost, schedule generation from the preparation so you can enter your session ID.</value></data>
+  <data name="PrepWebHostScheduleAfterCreation" xml:space="preserve"><value>archipelago.gg is selected by default. Save your user ID and schedule generation from the preparation afterwards.</value></data>
   <data name="PrepWebHostTimerMissingSession" xml:space="preserve"><value>Scheduled generation stopped. Enter your WebHost user ID when setting a new timer or starting generation manually.</value></data>
   <data name="PrepWebHostUploadUncertain" xml:space="preserve"><value>The WebHost did not confirm which seed it created. Check the WebHost session and finish manually with the ZIP.</value></data>
   <data name="PrepTimerDisable" xml:space="preserve"><value>Disable the timer</value></data>
   <data name="PrepTimerSavedUtc" xml:space="preserve"><value>Generation scheduled for {0} UTC.</value></data>
-  <data name="PrepCurrentUtc" xml:space="preserve"><value>Current UTC time</value></data>
+  <data name="PrepCurrentLocalTime" xml:space="preserve"><value>Current local time:</value></data>
   <data name="PrepTimerConfirm" xml:space="preserve"><value>Schedule generation for {0}?</value></data>
   <data name="PrepTimerSetNotice" xml:space="preserve"><value>📅 Deadline set to {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
   <data name="PrepTimerChangedNotice" xml:space="preserve"><value>📅 Deadline changed. New deadline on {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
+  <data name="PrepTimerValidate" xml:space="preserve"><value>Confirm</value></data>
+  <data name="PrepWebHostSessionSave" xml:space="preserve"><value>Save user ID</value></data>
+  <data name="PrepWebHostSessionRemove" xml:space="preserve"><value>Remove user ID</value></data>
+  <data name="PrepWebHostSessionSetBy" xml:space="preserve"><value>User ID set by {0}.</value></data>
+  <data name="PrepWebHostSessionSetUnknown" xml:space="preserve"><value>User ID already saved (unknown author).</value></data>
+  <data name="PrepWebHostSessionAlreadySet" xml:space="preserve"><value>A user ID is already saved. Remove it before entering another one.</value></data>
+  <data name="PrepWebHostSessionRemoved" xml:space="preserve"><value>User ID removed and timer disabled. Enter the new user ID, then confirm the deadline again.</value></data>
+  <data name="PrepWebHostSessionRemoveConfirm" xml:space="preserve"><value>Remove the saved user ID? The timer will be disabled; confirm it again after entering a new user ID.</value></data>
 </root>

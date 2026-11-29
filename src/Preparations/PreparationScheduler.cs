@@ -42,7 +42,10 @@ public sealed partial class PreparationService
     public static DateTimeOffset? ParseTimerDeadline(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        if (!DateTimeOffset.TryParseExact(input.Trim(), ["yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm"],
+        // Browsers submit an explicit UTC instant; keep accepting legacy UTC inputs.
+        if (!DateTimeOffset.TryParseExact(input.Trim(),
+            ["yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'",
+             "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", "yyyy-MM-dd'T'HH:mmzzz"],
             CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var deadline))
             throw new PreparationException(Text("PrepTimerInvalid"));
         return deadline;
@@ -59,7 +62,7 @@ public sealed partial class PreparationService
     }
 
     public async Task ScheduleAsync(string guild, string channel, string actor, DateTimeOffset? deadline, bool skipBalancing = false,
-        string? webHostUserId = null, string? expectedRoom = null)
+        string? webHostUserId = null, string? expectedRoom = null, string? actorDisplayName = null)
     {
         PreparationRoom? changed = null;
         DateTimeOffset? previousDeadline = null;
@@ -70,11 +73,10 @@ public sealed partial class PreparationService
             if (deadline == null)
             {
                 await Execute(connection, "DELETE FROM PreparationSchedules WHERE PreparationId=@id", ("@id",room.Id));
-                if (room.NeedsWebHostSession) await ClearHostingCredentialAsync(connection, room.Id);
             }
             else
             {
-                if (room.NeedsWebHostSession) await SaveHostingCredentialAsync(connection, room, webHostUserId);
+                if (room.NeedsWebHostSession) await SaveHostingCredentialAsync(connection, room, webHostUserId, actor, actorDisplayName);
                 await SaveScheduleAsync(connection, room.Id, deadline.Value, skipBalancing);
             }
             if (deadline != null && previousDeadline != deadline)
@@ -167,7 +169,6 @@ public sealed partial class PreparationService
                         ("@state",failure != null ? "Failed" : "Started"),("@excluded",JsonSerializer.Serialize(users)),("@id",room.Id));
                     if (failure != null)
                     {
-                        if (room.NeedsWebHostSession) await ClearHostingCredentialAsync(connection, room.Id);
                         await Execute(connection, "UPDATE RoomPreparations SET State='Closed',LastError=@error WHERE Id=@id", ("@error",failure),("@id",room.Id));
                         notice = room with { State=PreparationState.Closed, LastError=failure };
                         return;

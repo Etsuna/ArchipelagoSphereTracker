@@ -106,7 +106,7 @@ public sealed class PreparationScheduleTests
     [InlineData("fr-FR", "2026-11-29T21:37")]
     [InlineData("en-CA", "2026-11-29 21:37")]
     [InlineData("ru-RU", "2026-11-29T21:37")]
-    public void Calendar_input_is_interpreted_as_UTC_in_every_culture(string culture, string input)
+    public void Legacy_calendar_input_is_interpreted_as_UTC_in_every_culture(string culture, string input)
     {
         var previous = CultureInfo.CurrentCulture;
         try
@@ -118,6 +118,18 @@ public sealed class PreparationScheduleTests
             Assert.Null(PreparationService.ParseTimerDeadline(""));
         }
         finally { CultureInfo.CurrentCulture = previous; }
+    }
+
+    [Theory]
+    [InlineData("2026-11-29T21:37:00.000Z")]
+    [InlineData("2026-11-29T16:37:00.000-05:00")]
+    [InlineData("2026-11-29T22:37:00+01:00")]
+    [InlineData("2026-11-30T07:37+10:00")]
+    public void Browser_deadlines_preserve_the_instant_and_are_normalized_to_UTC(string input)
+    {
+        var parsed = PreparationService.ParseTimerDeadline(input)!.Value;
+        Assert.Equal(new DateTimeOffset(2026, 11, 29, 21, 37, 0, TimeSpan.Zero), parsed);
+        Assert.Equal(TimeSpan.Zero, parsed.Offset);
     }
 
     [Fact]
@@ -312,7 +324,10 @@ public sealed class PreparationScheduleTests
             Assert.Empty(view.RootElement.GetProperty("files").EnumerateArray());
             var file=(await service.GetAsync("g","c"))!.Files.Single();
             Assert.Equal(HttpStatusCode.NotFound,(await http.GetAsync(Route("manager")+"/files/"+file.Id)).StatusCode);
-            using var schedule=new FormUrlEncodedContent(new Dictionary<string,string>{{"deadline",clock.Now.AddHours(48).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)}});
+            var preparation = (await service.GetAsync("g", "c"))!;
+            using var schedule=new FormUrlEncodedContent(new Dictionary<string,string>{
+                {"deadline",clock.Now.AddHours(48).ToOffset(TimeSpan.FromHours(-5)).ToString("O", CultureInfo.InvariantCulture)},
+                {"preparationId",preparation.Id}, {"webHostUserId",Guid.NewGuid().ToString("D")} });
             Assert.Equal(HttpStatusCode.OK,(await http.PostAsync(Route("manager")+"/schedule",schedule)).StatusCode);
             using var forged=new FormUrlEncodedContent(new Dictionary<string,string>{{"deadline",clock.Now.AddHours(1).ToString("yyyy-MM-dd HH:mm")},{"userId","manager"}});
             Assert.Equal(HttpStatusCode.BadRequest,(await http.PostAsync(Route("outsider")+"/schedule",forged)).StatusCode);
@@ -326,6 +341,6 @@ public sealed class PreparationScheduleTests
 
     [Theory]
     [InlineData("72")][InlineData("2026-02-30 20:00")][InlineData("2026-11-29 24:00")]
-    [InlineData("29/11/2026 20:00")][InlineData("2026-11-29T20:00+02:00")]
+    [InlineData("29/11/2026 20:00")][InlineData("2026-11-29T20:00+25:00")][InlineData("2026-02-30T20:00:00.000Z")]
     public void Timer_rejects_invalid_deadlines(string input) => Assert.Throws<PreparationException>(()=>PreparationService.ParseTimerDeadline(input));
 }

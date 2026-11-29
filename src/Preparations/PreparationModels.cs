@@ -8,6 +8,7 @@ public sealed record PreparationFile(string Id, string UserId, string FileName, 
 public sealed record PreparationParticipant(string UserId, string DisplayName, bool Ready);
 public sealed record PreparationReminder(string UserId, bool HasYaml);
 public sealed record PreparationSchedule(DateTimeOffset Deadline, string State, bool SkipBalancing, int ReminderStage);
+public sealed record PreparationHostingCredential(string? UserId, string? DisplayName);
 public sealed record PreparationHosting(string Origin, bool Attempted, string? RoomUrl,
     IReadOnlyDictionary<int, string> SlotOwners, bool FinishManually, string? SeedId, bool UploadStarted);
 public sealed record PreparationRoom(string Id, string GuildId, string ParentChannelId, string ChannelId,
@@ -17,6 +18,7 @@ public sealed record PreparationRoom(string Id, string GuildId, string ParentCha
 {
     public PreparationSchedule? Schedule { get; init; }
     public PreparationHosting? Hosting { get; init; }
+    public PreparationHostingCredential? HostingCredential { get; init; }
     public bool NeedsWebHostSession => Hosting is { RoomUrl: null, FinishManually: false };
     public bool? TrackInThread { get; init; }
     public bool CanGenerate => (State is PreparationState.Open or PreparationState.Closed) &&
@@ -78,6 +80,9 @@ public static class PreparationSchema
         CREATE TABLE IF NOT EXISTS PreparationHostingCredentials (
             PreparationId TEXT PRIMARY KEY REFERENCES PreparationHosting(PreparationId) ON DELETE CASCADE,
             ProtectedSession TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS PreparationHostingCredentialOwners (
+            PreparationId TEXT PRIMARY KEY REFERENCES PreparationHostingCredentials(PreparationId) ON DELETE CASCADE,
+            UserId TEXT NOT NULL, DisplayName TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS PreparationReadyNotices (
             PreparationId TEXT PRIMARY KEY REFERENCES RoomPreparations(Id) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS PreparationTrackingPreferences (

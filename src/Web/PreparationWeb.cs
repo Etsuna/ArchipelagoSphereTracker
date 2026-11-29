@@ -5,8 +5,7 @@ using Microsoft.AspNetCore.Http;
 
 public static class PreparationWeb
 {
-    public static object View(PreparationRoom room, string user, PreparationService? service = null, bool authorizedManager = false,
-        bool canRetryWithStoredSession = false)
+    public static object View(PreparationRoom room, string user, PreparationService? service = null, bool authorizedManager = false)
     {
         service ??= PreparationService.Instance;
         var canManage = room.OwnerId == user || authorizedManager;
@@ -26,9 +25,15 @@ public static class PreparationWeb
             trackingDestination = room.TrackInThread is { } thread
                 ? Resource.ResourceManager.GetString(thread ? "PrepTrackInThread" : "PrepTrackInChannel") : null,
             hostedRoomUrl = room.Hosting?.RoomUrl,
-            webHostSessionUrl = canManage && room.NeedsWebHostSession &&
-                (room.CanEdit || (room.State == PreparationState.Generated && !canRetryWithStoredSession))
-                ? PreparationWebHost.SessionPage(room.Hosting!.Origin) : null,
+            webHostSessionUrl = canManage && (room.NeedsWebHostSession || room.HostingCredential != null || (room.Hosting == null && room.CanEdit)) &&
+                (room.CanEdit || room.State == PreparationState.Generated)
+                ? PreparationWebHost.SessionPage(room.Hosting?.Origin ?? PreparationWebHost.DefaultOrigin) : null,
+            hasWebHostUserId = canManage && room.HostingCredential != null,
+            webHostUserIdSetBy = canManage && room.HostingCredential != null
+                ? room.HostingCredential.DisplayName ?? room.HostingCredential.UserId : null,
+            canSetWebHostUserId = canManage && PreparationService.CanChangeHostingSession(room),
+            canClearWebHostUserId = canManage && room.HostingCredential != null &&
+                (PreparationService.CanChangeHostingSession(room) || (room.State == PreparationState.Generated && room.Hosting?.RoomUrl != null)),
             canFinishHostingManually = canManage && room.State == PreparationState.Generated &&
                 room.Hosting is { FinishManually: false } && room.TrackingChannelId == null,
             testPassed = room.LastRunStatus == "Validated",
@@ -94,9 +99,7 @@ public static class PreparationWeb
             var room = await service.GetAsync(guild, channel);
             if (room == null) return Results.Json(new { message = Resource.ResourceManager.GetString("PrepGone") }, statusCode:410);
             var manager = AstAuthorizationService.IsAllowed(AstAuthorizationLevel.GuildManager,actor.Authorization);
-            var canRetry = (manager || room.OwnerId == actor.UserId) && room.State == PreparationState.Generated &&
-                await service.GetHostingSessionAsync(room) != null;
-            return Results.Ok(View(room, actor.UserId, service, manager, canRetry));
+            return Results.Ok(View(room, actor.UserId, service, manager));
         });
         app.MapGet(route + "/files/{fileId}", async (string guild, string channel, string token, string fileId) =>
         {
@@ -128,7 +131,7 @@ public static class PreparationWeb
                 var form = await request.ReadFormAsync();
                 var webHostUserId = form["webHostUserId"].FirstOrDefault();
                 var expectedRoom = form["preparationId"].FirstOrDefault();
-                if (!string.IsNullOrWhiteSpace(webHostUserId) && !Guid.TryParseExact(expectedRoom, "N", out _))
+                if ((!string.IsNullOrWhiteSpace(webHostUserId) || action is "save-webhost" or "clear-webhost") && !Guid.TryParseExact(expectedRoom, "N", out _))
                     throw new PreparationException(Resource.PrepNotFound);
                 await using var audit = await SecurityAuditScope.StartAsync(SecurityAuditSource.Web, actor.UserId, guild, channel,
                     action == "upload" ? SecurityAuditAction.YamlUpload : action == "remove" ? SecurityAuditAction.YamlDelete :
@@ -155,21 +158,38 @@ public static class PreparationWeb
                     await service.RemoveFileAsync(guild, channel, actor.UserId, form["fileId"].FirstOrDefault() ?? "");
                     message = Resource.PrepSaved;
                 }
+                else if (action == "save-webhost")
+                {
+                    await service.SaveWebHostSessionAsync(guild, channel, actor.UserId, webHostUserId, expectedRoom,
+                        actor.User.Nickname ?? actor.User.Username);
+                    message = Resource.PrepSaved;
+                }
+                else if (action == "clear-webhost")
+                {
+                    await service.ClearWebHostSessionAsync(guild, channel, actor.UserId, expectedRoom);
+                    message = Resource.PrepWebHostSessionRemoved;
+                }
                 else if (action == "schedule")
                 {
                     if (!form.ContainsKey("deadline"))
                         throw new PreparationException(Resource.PrepInvalidSettings);
                     var deadline = PreparationService.ParseTimerDeadline(form["deadline"].FirstOrDefault());
+                    if (deadline != null && (await service.GetAsync(guild, channel))?.Hosting == null)
+                        await service.SaveWebHostSessionAsync(guild, channel, actor.UserId, webHostUserId, expectedRoom,
+                            actor.User.Nickname ?? actor.User.Username);
                     await service.ScheduleAsync(guild,channel,actor.UserId,deadline,form["skipBalancing"].FirstOrDefault()=="true",
-                        webHostUserId, expectedRoom);
+                        webHostUserId, expectedRoom, actor.User.Nickname ?? actor.User.Username);
                     message = deadline == null ? Resource.PrepSaved :
                         string.Format(Resource.PrepTimerSavedUtc, PreparationService.FormatTimerDeadline(deadline));
                 }
                 else if (action == "generate" || action == "test")
                 {
+                    if (action == "generate" && (await service.GetAsync(guild, channel))?.Hosting == null)
+                        await service.SaveWebHostSessionAsync(guild, channel, actor.UserId, webHostUserId, expectedRoom,
+                            actor.User.Nickname ?? actor.User.Username);
                     await service.GenerateAsync(guild, channel, actor.UserId,
                         form["skipBalancing"].FirstOrDefault() == "true", testOnly:action == "test",
-                        webHostUserId:webHostUserId, expectedRoom:expectedRoom);
+                        webHostUserId:webHostUserId, expectedRoom:expectedRoom, actorDisplayName:actor.User.Nickname ?? actor.User.Username);
                     message = Resource.PrepQueued;
                 }
                 else if (action == "invite")

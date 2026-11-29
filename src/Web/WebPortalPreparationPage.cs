@@ -11,6 +11,7 @@ public static class WebPortalPreparationPage
 <html lang=""{Declare.Language}""><head><meta charset=""utf-8"" /><meta name=""viewport"" content=""width=device-width, initial-scale=1"" />
 <title>AST · {T("PrepTitle")}</title><style>{WebPortalTheme.Styles}
 pre {{ white-space:pre-wrap; overflow-wrap:anywhere; }} .prep-slots {{ color:var(--muted); font-size:12px; }}
+.prep-webhost-field {{ width:360px; max-width:100%; }}
 .prep-file.invalid {{ border-color:#d87878; }} .validation-error {{ color:#f2b8b8; }}
 .prep-files {{ display:grid; gap:12px; }} .prep-file {{ border:1px solid var(--line); padding:12px; border-radius:5px; }}
 </style></head><body>
@@ -22,36 +23,60 @@ pre {{ white-space:pre-wrap; overflow-wrap:anywhere; }} .prep-slots {{ color:var
 <p class=""meta"">{T("PrepInstructions")}</p><div class=""table-wrap""><table class=""tracker-table""><thead><tr><th scope=""col"">{T("PrepPlayer")}</th><th scope=""col"">{T("PrepSlots")}</th><th scope=""col"">YAML</th><th scope=""col"">{T("PrepReadiness")}</th></tr></thead><tbody id=""players""></tbody></table></div>
 <p class=""status"" id=""prep-error""></p><p class=""meta"" id=""prep-validation""></p></section>
 <section class=""panel"" id=""timer-info"" hidden><h2>{T("PrepTimer")}</h2><p id=""deadline""></p><p>{T("PrepTimerPolicy")}</p></section>
-<section class=""panel"" id=""webhost-session"" hidden><h2>{T("PrepWebHostSessionLabel")}</h2>
-<p>{T("PrepWebHostSessionPrompt")} <a id=""webhost-session-link"" target=""_blank"" rel=""noopener noreferrer"">{T("PrepWebHostSessionLink")}</a></p>
-<label>{T("PrepWebHostSessionLabel")}<input type=""password"" id=""webhost-user-id"" maxlength=""36"" autocomplete=""off"" /></label></section>
 <section class=""panel""><h2>{T("PrepFiles")}</h2><p class=""meta"">{T("PrepValidationNote")}</p>
 <p class=""meta"">{T("PrepMultiUploadHelp")}</p><form id=""yaml-form""><label>{T("PrepUpload")}<input type=""file"" name=""file"" accept="".yaml,.yml,.zip"" multiple required /></label><button type=""submit"">{T("PrepUpload")}</button></form><div class=""prep-files"" id=""files""></div></section>
 <section class=""panel"" id=""organizer"" hidden><h2>{T("PrepManage")}</h2><div class=""toolbar""><button data-action=""close"">{T("PrepClose")}</button><button data-action=""reopen"">{T("PrepReopen")}</button><button data-action=""remind"">{T("PrepRemind")}</button><button data-action=""test"">{T("PrepTest")}</button><button data-action=""generate"">{T("PrepGenerate")}</button><button data-action=""cancel"" class=""danger"">{T("PrepCancel")}</button></div>
 <label class=""inline-check""><input type=""checkbox"" id=""skip-balancing"" />{T("PrepSkipBalancing")}</label>
-<form id=""timer-form""><label>{T("PrepTimerDeadline")}<input name=""deadline"" type=""datetime-local"" step=""60"" /></label><button type=""submit"">{T("PrepTimer")}</button><button type=""button"" id=""disable-timer"">{T("PrepTimerDisable")}</button><p class=""meta"">{T("PrepTimerHelp")}</p>
-<p class=""meta"">{T("PrepCurrentUtc")} <time id=""current-utc""></time></p></form>
+<div class=""action-group"" id=""webhost-session"" hidden>
+<p id=""webhost-session-owner"" class=""meta"" hidden></p>
+<label class=""prep-webhost-field"" id=""webhost-session-input"">{T("PrepWebHostSessionLabel")}<input type=""password"" id=""webhost-user-id"" maxlength=""36"" autocomplete=""off"" required aria-describedby=""webhost-session-help webhost-session-error"" /></label>
+<p class=""meta"" id=""webhost-session-help"">{T("PrepWebHostSessionPrompt")} <a id=""webhost-session-link"" target=""_blank"" rel=""noopener noreferrer"">{T("PrepWebHostSessionLink")}</a></p>
+<p class=""validation-error"" id=""webhost-session-error"" role=""alert"" hidden></p>
+<div class=""toolbar""><button type=""button"" data-action=""save-webhost"" id=""save-webhost"">{T("PrepWebHostSessionSave")}</button><button type=""button"" data-action=""clear-webhost"" id=""clear-webhost"">{T("PrepWebHostSessionRemove")}</button></div></div>
+<form id=""timer-form""><div class=""prep-deadline-controls""><label class=""prep-deadline-field"">{T("PrepTimerDeadline")}<input name=""deadline"" type=""datetime-local"" step=""60"" aria-describedby=""deadline-help"" /></label><button type=""submit"">{T("PrepTimerValidate")}</button><button type=""button"" id=""disable-timer"">{T("PrepTimerDisable")}</button></div><p class=""meta"" id=""deadline-help"">{T("PrepTimerHelp")}</p>
+<p class=""meta"">{T("PrepCurrentLocalTime")} <time id=""current-local-time""></time></p></form>
 <form id=""invite-form""><label>{T("PrepInviteId")}<input name=""userId"" pattern=""[0-9]+"" required /></label><button type=""submit"">{T("PrepInvite")}</button></form>
 </section>
 <section class=""panel"" id=""generation-result"" hidden><h2>{T("PrepStateGenerated")}</h2><p>{T("PrepGenerated")}</p><a id=""archive"">{T("PrepDownload")}</a><p><a id=""hosted-room"" target=""_blank"" rel=""noopener noreferrer"">{T("PrepHostedRoom")}</a></p><button data-action=""deliver"" id=""retry-delivery"">{T("PrepRetryDelivery")}</button><button data-action=""manual-delivery"" id=""manual-delivery"">{T("PrepFinishHostingManually")}</button><p id=""tracking""></p></section>
 </main><script>
+{WebPortalTheme.PreparationCalendarScript}
 const path = window.location.pathname;
 const portalIndex = path.indexOf('/portal/');
 const segments = path.substring(portalIndex + 8).split('/');
 const apiBase = window.location.origin + path.substring(0, portalIndex) + '/api/portal/' + segments.slice(0,3).join('/') + '/preparation';
 const status = document.getElementById('status');
 const webHostId = document.getElementById('webhost-user-id');
+const webHostError = document.getElementById('webhost-session-error');
+const clearWebHostError = () => {{
+  webHostError.hidden = true;
+  webHostError.textContent = '';
+  webHostId.removeAttribute('aria-invalid');
+}};
+webHostId.addEventListener('input', clearWebHostError);
 let current = null, busy = false, timer = null, actionBusy = false, ended = false;
 const element = (tag, text) => {{ const node = document.createElement(tag); node.textContent = text; return node; }};
 const render = view => {{
   const deadlineInput = document.querySelector('#timer-form [name=deadline]');
   if (!current || current.id !== view.id || current.deadline !== view.deadline)
-    deadlineInput.value = view.deadline ? new Date(view.deadline).toISOString().slice(0,16) : '';
-  if (current?.id !== view.id || !view.webHostSessionUrl) webHostId.value = '';
+    deadlineInput.value = view.deadline ? preparationCalendar.toInput(new Date(view.deadline)) : '';
+  if (current?.id !== view.id || current?.hasWebHostUserId !== view.hasWebHostUserId || !view.webHostSessionUrl) {{
+    webHostId.value = '';
+    clearWebHostError();
+  }}
   current = view;
-  document.getElementById('current-utc').textContent = new Date().toISOString().slice(0,16).replace('T',' ') + ' UTC';
+  document.getElementById('current-local-time').textContent = preparationCalendar.describe(new Date());
   document.getElementById('webhost-session').hidden = !view.webHostSessionUrl;
   document.getElementById('webhost-session-link').href = view.webHostSessionUrl || '#';
+  const sessionOwner = document.getElementById('webhost-session-owner');
+  sessionOwner.hidden = !view.hasWebHostUserId;
+  sessionOwner.textContent = view.webHostUserIdSetBy
+    ? {Js("PrepWebHostSessionSetBy")}.replace('{{0}}', view.webHostUserIdSetBy)
+    : {Js("PrepWebHostSessionSetUnknown")};
+  document.getElementById('webhost-session-input').hidden = view.hasWebHostUserId;
+  webHostId.required = !!view.webHostSessionUrl && !view.hasWebHostUserId;
+  webHostId.disabled = !view.canSetWebHostUserId || view.hasWebHostUserId;
+  document.getElementById('save-webhost').hidden = view.hasWebHostUserId || !view.canSetWebHostUserId;
+  document.getElementById('clear-webhost').hidden = !view.hasWebHostUserId;
   document.getElementById('prep-title').textContent = view.title;
   document.getElementById('prep-state').textContent = view.stateLabel;
   document.getElementById('prep-summary').textContent = view.summary;
@@ -60,7 +85,7 @@ const render = view => {{
   trackingDestination.textContent = view.trackingDestination || '';
   document.getElementById('prep-error').textContent = view.error || '';
   document.getElementById('timer-info').hidden = !view.deadline;
-  document.getElementById('deadline').textContent = view.deadline ? new Date(view.deadline).toISOString().slice(0,16).replace('T',' ') + ' UTC' : '';
+  document.getElementById('deadline').textContent = view.deadline ? preparationCalendar.describe(new Date(view.deadline)) : '';
   document.querySelectorAll('#timer-form input, #timer-form button').forEach(control => control.disabled = !view.canManage || !view.canEdit);
   document.getElementById('prep-validation').textContent = view.testPassed ? {Js("PrepTestPassed")} : '';
   document.getElementById('organizer').hidden = !view.canManage;
@@ -109,6 +134,8 @@ const render = view => {{
     if (action === 'join') button.disabled = view.isMember || view.state !== 'Open';
     else if (action === 'ready' || action === 'not-ready') {{ button.dataset.action = view.meReady ? 'not-ready' : 'ready'; button.textContent = view.meReady ? {Js("PrepNotReady")} : {Js("PrepReady")}; button.disabled = !view.isMember || !view.canEdit || (!view.meReady && !view.canReady); }}
     else if (action === 'leave') button.disabled = !view.isMember || !view.canEdit;
+    else if (action === 'save-webhost') button.disabled = !view.canSetWebHostUserId;
+    else if (action === 'clear-webhost') button.disabled = !view.canClearWebHostUserId;
     else if (action === 'generate') button.disabled = !view.canGenerate;
     else if (action === 'test') button.disabled = !view.canTest;
     else if (action === 'deliver') button.disabled = !view.canManage || view.state !== 'Generated';
@@ -142,20 +169,33 @@ const load = async () => {{
 }};
 const act = async (action, data = new FormData()) => {{
   if (actionBusy) return;
+  if (action === 'clear-webhost' && !confirm({Js("PrepWebHostSessionRemoveConfirm")})) return;
+  const needsWebHostId = action === 'save-webhost' || (current?.webHostSessionUrl && !current.hasWebHostUserId &&
+    (action === 'generate' || action === 'deliver' || (action === 'schedule' && !!data.get('deadline'))));
+  const webHostUserId = webHostId.value.trim();
+  if (needsWebHostId && !webHostUserId) {{
+    webHostError.textContent = {Js("PrepWebHostSessionRequired")};
+    webHostError.hidden = false;
+    webHostId.setAttribute('aria-invalid', 'true');
+    webHostId.focus();
+    return;
+  }}
+  clearWebHostError();
   if (action === 'cancel' && !confirm({Js("PrepCancelConfirm")})) return;
   if (action === 'generate' && !confirm({Js("PrepGenerateConfirm")})) return;
-  if (action === 'schedule' && data.get('deadline') &&
-      !confirm({Js("PrepTimerConfirm")}.replace('{{0}}', data.get('deadline').replace('T',' ') + ' UTC'))) return;
-  if (action === 'schedule' && current) data.set('preparationId', current.id);
-  if (current?.webHostSessionUrl &&
-      (action === 'generate' || action === 'deliver' || (action === 'schedule' && !!data.get('deadline')))) {{
-    const id = webHostId.value.trim();
-    if (!id) {{
-      status.textContent = {Js("PrepWebHostSessionRequired")};
-      webHostId.focus();
+  if (action === 'schedule' && data.get('deadline')) {{
+    const deadline = preparationCalendar.parse(data.get('deadline'));
+    if (!deadline) {{
+      status.textContent = {Js("PrepTimerInvalid")};
+      document.querySelector('#timer-form [name=deadline]').focus();
       return;
     }}
-    data.set('webHostUserId', id);
+    if (!confirm({Js("PrepTimerConfirm")}.replace('{{0}}', preparationCalendar.describe(deadline)))) return;
+    data.set('deadline', deadline.toISOString());
+  }}
+  if (current && ['schedule','generate','deliver','save-webhost','clear-webhost'].includes(action)) data.set('preparationId', current.id);
+  if (needsWebHostId) {{
+    data.set('webHostUserId', webHostUserId);
     data.set('preparationId', current.id);
     webHostId.value = '';
   }}

@@ -35,6 +35,10 @@ public static class WebPortalTheme
     form + form { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
     label { display:grid; gap:5px; font-size:12px; color:var(--muted); }
     input,select,textarea { width:100%; min-width:0; border:1px solid #3b4759; border-radius:5px; padding:8px 10px; background:#111822; color:var(--text); font:inherit; }
+    .prep-deadline-field { width:260px; max-width:100%; }
+    .prep-deadline-controls { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; }
+    .prep-deadline-controls .prep-deadline-field { flex:0 1 260px; min-width:0; }
+    .prep-deadline-controls input,.prep-deadline-controls button { min-height:36px; }
     input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); }
     button,.button { font:inherit; font-size:12px; font-weight:600; cursor:pointer; border:1px solid #4a4564; border-radius:5px; background:#302b43; color:#ece6ff; padding:7px 12px; width:auto; justify-self:start; transition:background .15s; }
     button:hover,.button:hover { background:#403655; transform:none; box-shadow:none; }
@@ -91,6 +95,27 @@ public static class WebPortalTheme
     @media(max-width:1000px) { .tracker-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .management-layout { grid-template-columns:1fr; } }
     @media(max-width:760px) { body { grid-template-columns:minmax(0,1fr); } header { padding:16px; } .portal-nav { grid-column:1; flex-direction:row; padding:8px 12px; position:static; white-space:nowrap; border-bottom:1px solid var(--line); gap:2px; } .portal-nav a { padding:6px 8px; border-left:0; border-bottom:2px solid transparent; } .portal-nav a[aria-current] { border-bottom-color:var(--accent); } main { grid-column:1; padding:14px 12px 36px; gap:12px; } .room-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .tracker-table { min-width:680px; } .actions-grid { grid-template-columns:1fr; } .panel { padding:14px; } .title h1 { font-size:21px; } }
     @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
+    """;
+
+    // Shared by creation and management so both submit the same UTC instant.
+    public const string PreparationCalendarScript = """
+    const preparationCalendar = (() => {
+      const pad = value => String(value).padStart(2, '0');
+      const toInput = date => `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      const describe = date => {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const minutes = -date.getTimezoneOffset();
+        const offset = `UTC${minutes >= 0 ? '+' : '-'}${pad(Math.floor(Math.abs(minutes)/60))}:${pad(Math.abs(minutes)%60)}`;
+        return date.toLocaleString(document.documentElement.lang || undefined, {dateStyle:'long', timeStyle:'short'}) + ` (${zone}, ${offset})`;
+      };
+      const parse = value => {
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+        const date = new Date(value);
+        // Reject invalid dates and local times skipped by a daylight-saving change.
+        return Number.isFinite(date.getTime()) && toInput(date) === value ? date : null;
+      };
+      return {toInput, describe, parse};
+    })();
     """;
 
     public const string NavigationScript = """

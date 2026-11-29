@@ -2852,10 +2852,10 @@ Vous êtes inscrits, mais vous n’avez pas encore envoyé de YAML. Merci d’en
   <data name="NotificationSettingsSaved" xml:space="preserve"><value>Réglages des notifications de la room mis à jour.</value></data>
   <data name="NotificationSettingsInvalid" xml:space="preserve"><value>Réglages de notifications invalides ou room supprimée.</value></data>
   <data name="PrepTimer" xml:space="preserve"><value>Timer de génération</value></data>
-  <data name="PrepTimerDeadline" xml:space="preserve"><value>Date et heure UTC (AAAA-MM-JJ HH:mm)</value></data>
-  <data name="PrepTimerHelp" xml:space="preserve"><value>Date UTC au format AAAA-MM-JJ HH:mm, dans les 30 prochains jours. Vide pour désactiver le timer.</value></data>
+  <data name="PrepTimerDeadline" xml:space="preserve"><value>Date et heure locales</value></data>
+  <data name="PrepTimerHelp" xml:space="preserve"><value>Heure du fuseau de votre ordinateur, dans les 30 prochains jours. Vide pour désactiver le timer.</value></data>
   <data name="PrepTimerPolicy" xml:space="preserve"><value>À l’échéance, seuls les participants prêts dont tous les YAML sont validés sont inclus. Les autres sont exclus de cette génération. Rappels automatiques 24 h, 6 h et 1 h avant l’échéance.</value></data>
-  <data name="PrepTimerInvalid" xml:space="preserve"><value>Saisissez une date et une heure UTC au format AAAA-MM-JJ HH:mm, dans le futur et sous 30 jours.</value></data>
+  <data name="PrepTimerInvalid" xml:space="preserve"><value>Choisissez une date et une heure locales valides, dans le futur et sous 30 jours.</value></data>
   <data name="PrepDeadlineReached" xml:space="preserve"><value>L’échéance de préparation est atteinte. Attendez la génération automatique ou demandez à un organisateur de modifier le timer.</value></data>
   <data name="PrepTimerEmpty" xml:space="preserve"><value>Génération programmée arrêtée : aucun participant prêt ne dispose d’un ensemble de YAML validé. Les organisateurs peuvent corriger la préparation puis générer manuellement ou fixer une nouvelle échéance.</value></data>
   <data name="PrepTimerStarted" xml:space="preserve"><value>Génération programmée lancée avec {0} participants prêts. {1} participations incomplètes ont été exclues de cette génération.</value></data>
@@ -2871,7 +2871,7 @@ Vous êtes inscrits, mais vous n’avez pas encore envoyé de YAML. Merci d’en
   <data name="PrepManualTrack" xml:space="preserve"><value>Après hébergement, utilisez /add-url pour démarrer le suivi.</value></data>
   <data name="PrepManualTrackInChannel" xml:space="preserve"><value>Après hébergement, lancez /add-url dans ce salon et choisissez le salon actuel pour le suivi.</value></data>
   <data name="PrepManualTrackInThread" xml:space="preserve"><value>Après hébergement, lancez /add-url dans ce salon et choisissez un nouveau fil public pour le suivi.</value></data>
-  <data name="PrepWebHost" xml:space="preserve"><value>URL du WebHost (facultatif)</value></data>
+  <data name="PrepWebHost" xml:space="preserve"><value>URL du WebHost (obligatoire)</value></data>
   <data name="PrepWebHostInvalid" xml:space="preserve"><value>Indiquez l’adresse HTTPS du WebHost, par exemple https://archipelago.gg.</value></data>
   <data name="PrepWebHostBoard" xml:space="preserve"><value>Hébergement automatique sur {0}</value></data>
   <data name="PrepWebHostFailed" xml:space="preserve"><value>L’hébergement ou l’ajout du suivi n’a pas abouti. Vous pouvez réessayer ou terminer manuellement avec le ZIP.</value></data>
@@ -2882,17 +2882,25 @@ Vous êtes inscrits, mais vous n’avez pas encore envoyé de YAML. Merci d’en
   <data name="PrepWebHostSessionLabel" xml:space="preserve"><value>Identifiant utilisateur du WebHost</value></data>
   <data name="PrepWebHostSessionLink" xml:space="preserve"><value>Ouvrir la page de session du WebHost</value></data>
   <data name="PrepWebHostSessionEnter" xml:space="preserve"><value>Saisir mon identifiant</value></data>
-  <data name="PrepWebHostSessionPrompt" xml:space="preserve"><value>Copiez votre identifiant unique depuis la page de session du WebHost, puis saisissez-le ici pour héberger la room dans votre session.</value></data>
-  <data name="PrepWebHostSessionRequired" xml:space="preserve"><value>Votre identifiant utilisateur du WebHost est obligatoire pour l’hébergement automatique.</value></data>
+  <data name="PrepWebHostSessionPrompt" xml:space="preserve"><value>Obligatoire pour générer ou programmer avec ce WebHost. Copiez votre identifiant unique depuis sa page de session pour rattacher la seed et la room à votre session et les administrer.</value></data>
+  <data name="PrepWebHostSessionRequired" xml:space="preserve"><value>Saisissez votre identifiant utilisateur du WebHost avant de générer ou de valider le timer. Il vous permet de conserver l’administration de la seed et de la room.</value></data>
   <data name="PrepWebHostSessionInvalid" xml:space="preserve"><value>Copiez l’identifiant unique affiché sur la page de session du WebHost. Il doit être au format UUID.</value></data>
   <data name="PrepWebHostSessionChanged" xml:space="preserve"><value>L’envoi a déjà commencé dans une autre session WebHost. Saisissez l’identifiant utilisé au départ ou terminez manuellement avec le ZIP.</value></data>
-  <data name="PrepWebHostScheduleAfterCreation" xml:space="preserve"><value>Avec un WebHost, programmez la génération depuis la préparation pour renseigner votre identifiant de session.</value></data>
+  <data name="PrepWebHostScheduleAfterCreation" xml:space="preserve"><value>archipelago.gg est proposé par défaut. Vous pourrez ensuite enregistrer votre identifiant utilisateur et programmer la génération dans la préparation.</value></data>
   <data name="PrepWebHostTimerMissingSession" xml:space="preserve"><value>La génération programmée est arrêtée. Renseignez votre identifiant WebHost en programmant un nouveau timer ou en lançant la génération manuellement.</value></data>
   <data name="PrepWebHostUploadUncertain" xml:space="preserve"><value>Le WebHost n’a pas confirmé le seed créé. Vérifiez la session sur le WebHost et terminez manuellement avec le ZIP.</value></data>
   <data name="PrepTimerDisable" xml:space="preserve"><value>Désactiver le timer</value></data>
   <data name="PrepTimerSavedUtc" xml:space="preserve"><value>Génération programmée pour {0} UTC.</value></data>
-  <data name="PrepCurrentUtc" xml:space="preserve"><value>Heure UTC actuelle</value></data>
+  <data name="PrepCurrentLocalTime" xml:space="preserve"><value>Heure locale actuelle :</value></data>
   <data name="PrepTimerConfirm" xml:space="preserve"><value>Programmer la génération pour {0} ?</value></data>
   <data name="PrepTimerSetNotice" xml:space="preserve"><value>📅 Date limite fixée au {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
   <data name="PrepTimerChangedNotice" xml:space="preserve"><value>📅 Date limite modifiée. Nouvelle échéance au {0} UTC — &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;).</value></data>
+  <data name="PrepTimerValidate" xml:space="preserve"><value>Valider</value></data>
+  <data name="PrepWebHostSessionSave" xml:space="preserve"><value>Enregistrer l’identifiant</value></data>
+  <data name="PrepWebHostSessionRemove" xml:space="preserve"><value>Supprimer l’identifiant</value></data>
+  <data name="PrepWebHostSessionSetBy" xml:space="preserve"><value>Identifiant renseigné par {0}.</value></data>
+  <data name="PrepWebHostSessionSetUnknown" xml:space="preserve"><value>Identifiant déjà enregistré (auteur inconnu).</value></data>
+  <data name="PrepWebHostSessionAlreadySet" xml:space="preserve"><value>Un identifiant est déjà enregistré. Supprimez-le avant d’en renseigner un autre.</value></data>
+  <data name="PrepWebHostSessionRemoved" xml:space="preserve"><value>Identifiant supprimé et timer désactivé. Renseignez le nouvel identifiant puis revalidez l’échéance.</value></data>
+  <data name="PrepWebHostSessionRemoveConfirm" xml:space="preserve"><value>Supprimer l’identifiant enregistré ? Le timer sera désactivé ; il faudra le revalider après avoir renseigné un nouvel identifiant.</value></data>
 </root>

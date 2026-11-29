@@ -33,13 +33,19 @@ La relance mentionne tous les inscrits qui ne sont pas prêts. Ceux qui n’ont 
 ### Programmer la génération
 
 La programmation se gère dans le portail web. Utilisez le calendrier pour choisir
-le jour, puis les heures et minutes en **UTC**. L’heure UTC actuelle est affichée
-à côté du formulaire. Une confirmation reprend la date et l’heure avant
-l’enregistrement. L’échéance doit être future et située dans les 30 prochains jours.
+le jour, puis les heures et minutes dans **le fuseau horaire de votre ordinateur**.
+Le champ est compact et le bouton **Valider** se trouve à côté. Le fuseau et
+l’heure locale sont affichés sous le formulaire et repris dans la confirmation.
+L’échéance est convertie et enregistrée en UTC : tous les participants visent
+le même instant, chacun avec son affichage local. Les échéances existantes
+conservent leur instant de génération. L’échéance doit être future et située
+dans les 30 prochains jours. Une heure inexistante lors du passage à l’heure
+d’été est refusée ; la confirmation précise le décalage UTC de l’heure retenue.
 
-Le formulaire de création du portail propose une échéance facultative sans
-WebHost. Avec un WebHost, programmez la génération depuis la page de préparation
-pour fournir votre identifiant de session. Le bouton **Désactiver le timer**
+Le WebHost est obligatoire pour les nouvelles préparations ; **https://archipelago.gg**
+est proposé par défaut. Un autre WebHost compatible peut être renseigné.
+Après la création, enregistrez votre identifiant de session puis programmez
+la génération depuis la page de préparation. Le bouton **Désactiver le timer**
 permet de revenir à une génération manuelle.
 
 Depuis Discord, le bouton du portail permet d’accéder à cette page. Le tableau
@@ -102,14 +108,26 @@ Le portail web doit être actif et son URL publique (`WEB_BASE_URL`) correctemen
 
 Le message de préparation devient un message de fin sans noms de joueurs ni boutons actifs. Le salon est immédiatement disponible pour une nouvelle préparation. Le portail ouvert indique que la préparation est terminée et arrête ses actualisations.
 
-L’URL du WebHost est facultative à la création. Avec un WebHost compatible, AST y envoie le ZIP, crée la room puis installe le suivi dans la destination choisie. Si un fil est demandé, AST le crée à partir du tableau de préparation et le réutilise si l’installation doit être réessayée. Les alias suivent les slots générés et leurs auteurs. Si cette correspondance est incomplète, le bot signale les alias à compléter.
+L’URL du WebHost est obligatoire à la création, avec **https://archipelago.gg** par défaut. Avec un WebHost compatible, AST y envoie le ZIP, crée la room puis installe le suivi dans la destination choisie. Si un fil est demandé, AST le crée à partir du tableau de préparation et le réutilise si l’installation doit être réessayée. Les alias suivent les slots générés et leurs auteurs. Si cette correspondance est incomplète, le bot signale les alias à compléter.
 
 La personne qui lance ou programme la génération saisit son identifiant
-utilisateur en privé. AST fournit un lien vers la page `/session` du WebHost
+utilisateur en privé, dans le champ placé juste au-dessus du calendrier.
+Avec un WebHost, cet identifiant est obligatoire pour générer ou valider le
+timer : il rattache la seed et la room à sa session pour les administrer.
+S’il manque, le portail affiche un message sous le champ et y replace le curseur,
+avant toute confirmation. Pour les anciennes préparations sans WebHost, le portail
+propose le lien de session d’archipelago.gg ; l’enregistrement d’un identifiant
+active cet hébergement sans recréer la préparation. AST fournit un lien vers la page `/session` du WebHost
 choisi. Copiez l’identifiant unique affiché sur cette page. L’identifiant est
-obligatoire pour l’hébergement automatique. AST le conserve chiffré pour le
-timer et les éventuels nouveaux essais, puis le supprime dès que la room est
-hébergée ou que l’organisateur termine manuellement.
+obligatoire pour l’hébergement automatique. Le bouton **Enregistrer l’identifiant**
+le conserve chiffré pour cette préparation, y compris après rechargement ou
+redémarrage. Le portail indique qui l’a renseigné, sans afficher l’identifiant.
+Il est réutilisé pour le timer, la génération et les nouveaux essais.
+Pour le changer, un gestionnaire doit d’abord cliquer **Supprimer l’identifiant** :
+cela désactive le timer, qui devra être revalidé après la nouvelle saisie.
+Une transmission WebHost déjà engagée conserve sa session pour éviter de créer
+une seconde room. Les données privées restent supprimées lors de l’annulation
+de la préparation ou de sa finalisation manuelle.
 Un WebHost HTTP doit être explicitement autorisé dans `ARCHIPELAGO_ALLOWED_HOSTS`.
 
 Dans une session partagée, la reprise se base sur l’identifiant du seed confirmé
