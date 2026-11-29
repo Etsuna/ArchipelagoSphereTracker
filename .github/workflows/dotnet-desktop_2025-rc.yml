@@ -100,7 +100,7 @@ jobs:
             -p:SelfContained=true \
             -p:PublishSingleFile=true \
             -p:PublishTrimmed=false \
-            -p:IncludeAllContentForSelfExtract=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
             -p:Version="${{ env.VERSION }}"
         done <<< "$PROJECTS"
 
