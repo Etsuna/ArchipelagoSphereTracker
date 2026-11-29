@@ -3201,7 +3201,6 @@ public static class AstCommandCenter
     private static Modal BuildSpoilerConfigModal(AstUiSession session)
     {
         var alias = new TextInputBuilder()
-            .WithLabel(Resource.AstCenterSlotToAnalyze)
             .WithCustomId(SpoilerAliasInputId)
             .WithStyle(TextInputStyle.Short)
             .WithMinLength(1)
@@ -3209,7 +3208,6 @@ public static class AstCommandCenter
             .WithRequired(true);
         if (!string.IsNullOrWhiteSpace(session.SpoilerAlias)) alias.WithValue(session.SpoilerAlias);
         var sphere = new TextInputBuilder()
-            .WithLabel(Resource.AstCenterMaximumSphereBlankAll)
             .WithCustomId(SpoilerSphereInputId)
             .WithStyle(TextInputStyle.Short)
             .WithMaxLength(10)
@@ -3217,7 +3215,6 @@ public static class AstCommandCenter
         if (session.SpoilerSphereLimit.HasValue)
             sphere.WithValue(session.SpoilerSphereLimit.Value.ToString(CultureInfo.InvariantCulture));
         var validate = new TextInputBuilder()
-            .WithLabel(Resource.AstCenterSphereToValidateOptional)
             .WithCustomId(SpoilerValidateInputId)
             .WithStyle(TextInputStyle.Short)
             .WithMaxLength(10)
@@ -3225,16 +3222,15 @@ public static class AstCommandCenter
         return new ModalBuilder()
             .WithTitle(Resource.AstCenterConfigureAnalysis)
             .WithCustomId(Id(session, "spoiler-configure"))
-            .AddTextInput(alias, row: 0)
-            .AddTextInput(sphere, row: 1)
-            .AddTextInput(validate, row: 2)
+            .AddLabel(Resource.AstCenterSlotToAnalyze, alias)
+            .AddLabel(Resource.AstCenterMaximumSphereBlankAll, sphere)
+            .AddLabel(Resource.AstCenterSphereToValidateOptional, validate)
             .Build();
     }
 
     private static Modal BuildSlotAliasModal(AstUiSession session, string action)
     {
         var input = new TextInputBuilder()
-            .WithLabel(Resource.AstCenterExactSlotName)
             .WithCustomId(SlotAliasInputId)
             .WithStyle(TextInputStyle.Short)
             .WithMinLength(1)
@@ -3245,14 +3241,13 @@ public static class AstCommandCenter
                 ? (Resource.AstCenterAssociateASlot2)
                 : (Resource.AstCenterDissociateASlot))
             .WithCustomId(Id(session, action))
-            .AddTextInput(input)
+            .AddLabel(Resource.AstCenterExactSlotName, input)
             .Build();
     }
 
     private static Modal BuildSelectionSearchModal(AstUiSession session)
     {
         var input = new TextInputBuilder()
-            .WithLabel(Resource.AstCenterFullOrPartialName)
             .WithCustomId(SelectionSearchInputId)
             .WithStyle(TextInputStyle.Short)
             .WithMaxLength(100)
@@ -3262,14 +3257,13 @@ public static class AstCommandCenter
         return new ModalBuilder()
             .WithTitle(Resource.AstCenterSearchTheList)
             .WithCustomId(Id(session, "selection-search"))
-            .AddTextInput(input)
+            .AddLabel(Resource.AstCenterFullOrPartialName, input)
             .Build();
     }
 
     private static Modal BuildExclusionSearchModal(AstUiSession session)
     {
         var input = new TextInputBuilder()
-            .WithLabel(Resource.AstCenterFullOrPartialItemName)
             .WithCustomId(ExclusionSearchInputId)
             .WithStyle(TextInputStyle.Short)
             .WithMaxLength(100)
@@ -3279,7 +3273,7 @@ public static class AstCommandCenter
         return new ModalBuilder()
             .WithTitle(Resource.AstCenterSearchForAnItem)
             .WithCustomId(Id(session, "exclusion-search"))
-            .AddTextInput(input)
+            .AddLabel(Resource.AstCenterFullOrPartialItemName, input)
             .Build();
     }
 

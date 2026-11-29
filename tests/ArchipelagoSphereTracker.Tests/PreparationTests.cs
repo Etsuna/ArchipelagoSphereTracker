@@ -271,7 +271,7 @@ public sealed class PreparationTests
         Assert.True(room.Participants.Single(player => player.UserId == "bob").Ready);
         Assert.Equal("Invalid",room.Files.Single(file => file.UserId == "alice").Validation);
         await Assert.ThrowsAsync<PreparationException>(() => service.ReadyAsync("guild","thread","alice",true));
-        Assert.False(room.CanGenerate);
+        Assert.True(room.CanGenerate); // Bob still has validated YAML files.
     }
 
     [Fact]
@@ -354,7 +354,7 @@ public sealed class PreparationTests
         await service.GenerateAsync("guild","thread","owner",false,testOnly:true); await service.WaitForJobsAsync();
         var room=(await service.GetAsync("guild","thread"))!;
         Assert.Equal(PreparationState.Closed,room.State); Assert.Equal("Validated",room.LastRunStatus);
-        Assert.Equal(0,generator.Generations); Assert.False(room.CanGenerate);
+        Assert.Equal(0,generator.Generations); Assert.True(room.CanGenerate);
         await service.UploadAsync("guild","thread","alice","player.yaml",Alice);
         await service.WaitForJobsAsync();
         Assert.Null((await service.GetAsync("guild","thread"))!.LastRunStatus);
@@ -440,6 +440,41 @@ public sealed class PreparationTests
         Assert.Throws<PreparationException>(()=>PreparationService.ParseSlots("game: Test\noptions: "+new string('[',80)+"0"+new string(']',80)));
         var slots=PreparationService.ParseSlots(Alice+"---\n"+Bob);
         Assert.Equal(2,slots.Count); Assert.Equal("Alice",slots[0].Name); Assert.Equal("A Link to the Past",slots[1].Game);
+    }
+
+    [Fact]
+    public async Task A_validation_finishing_after_selection_cannot_restore_a_removed_yaml()
+    {
+        using var scope = new TestDatabaseScope();
+        var generator = new FakeGenerator();
+        var service = Service(scope, generator);
+        await Create(service);
+        await AddReady(service, "alice", Alice);
+        await service.ReadyAsync("guild", "thread", "alice", false);
+        await service.JoinAsync("guild", "thread", "pending", "Pending");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        generator.BeforeRun = async (input, _, testOnly) => {
+            if (testOnly && Directory.GetFiles(input, "*.yaml").Any(file => File.ReadAllText(file) == Bob))
+            {
+                entered.TrySetResult();
+                await release.Task;
+            }
+        };
+        await service.UploadAsync("guild", "thread", "pending", "pending.yaml", Bob);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Contains((await service.GetAsync("guild", "thread"))!.Files, file => file.Validation == "Pending");
+            await service.GenerateAsync("guild", "thread", "owner", false);
+            Assert.Single((await service.GetAsync("guild", "thread"))!.Files);
+        }
+        finally { release.TrySetResult(); }
+        await service.WaitForJobsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(new[] { Alice }, generator.GeneratedContents);
+        var room = (await service.GetAsync("guild", "thread"))!;
+        Assert.Equal(PreparationState.Generated, room.State);
+        Assert.Equal("alice", Assert.Single(room.Files).UserId);
     }
 
     private sealed class FakeGenerator : IPreparationGenerator

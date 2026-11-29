@@ -18,13 +18,12 @@ public static class PreparationDiscord
     {
         if (!Declare.IsArchipelagoMode || Interlocked.Exchange(ref _schedulerStarted,1) != 0) return;
         _ = Task.Run(async () => {
-            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
             do
             {
                 try
                 {
-                    if (Declare.Client.ConnectionState == ConnectionState.Connected)
-                        await PreparationService.Instance.RunSchedulesOnceAsync(SendScheduledNoticeAsync);
+                    await PreparationService.Instance.RunSchedulesOnceAsync(SendScheduledNoticeAsync);
                 }
                 catch (Exception error) { Console.WriteLine($"[Preparation] Scheduler retry ({error.GetType().Name})."); }
             } while (await timer.WaitForNextTickAsync());

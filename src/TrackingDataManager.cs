@@ -6,7 +6,6 @@ using ArchipelagoSphereTracker.Tracking.Scheduling;
 using ArchipelagoSphereTracker.Tracking.V2;
 using Discord;
 using Discord.WebSocket;
-using Sprache;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;

@@ -541,7 +541,6 @@ public static class AstSetupWizard
     private static Modal BuildDetailsModal(AstSetupDraft draft)
     {
         var urlInput = new TextInputBuilder()
-            .WithLabel(Resource.AstSetupArchipelagoRoomURL)
             .WithCustomId(RoomUrlInputId)
             .WithStyle(TextInputStyle.Short)
             .WithPlaceholder("https://archipelago.example/room/…")
@@ -551,7 +550,6 @@ public static class AstSetupWizard
         if (!string.IsNullOrWhiteSpace(draft.RoomUrl)) urlInput.WithValue(draft.RoomUrl);
 
         var titleInput = new TextInputBuilder()
-            .WithLabel(Resource.WebThreadName)
             .WithCustomId(ThreadTitleInputId)
             .WithStyle(TextInputStyle.Short)
             .WithPlaceholder("Archipelago")
@@ -563,8 +561,8 @@ public static class AstSetupWizard
         return new ModalBuilder()
             .WithTitle(Resource.AstSetupConfigureRoom)
             .WithCustomId(CustomId(draft.SessionId, "details"))
-            .AddTextInput(urlInput, row: 0)
-            .AddTextInput(titleInput, row: 1)
+            .AddLabel(Resource.AstSetupArchipelagoRoomURL, urlInput)
+            .AddLabel(Resource.WebThreadName, titleInput)
             .Build();
     }
 

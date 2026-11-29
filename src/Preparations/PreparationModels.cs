@@ -22,9 +22,7 @@ public sealed record PreparationRoom(string Id, string GuildId, string ParentCha
     public bool NeedsWebHostSession => Hosting is { RoomUrl: null, FinishManually: false };
     public bool? TrackInThread { get; init; }
     public bool CanGenerate => (State is PreparationState.Open or PreparationState.Closed) &&
-        Participants.Count > 0 && Participants.All(player => player.Ready &&
-            Files.Any(file => file.UserId == player.UserId) &&
-            Files.Where(file => file.UserId == player.UserId).All(file => file.Validation == "Valid"));
+        Participants.Any(player => Files.Any(file => file.UserId == player.UserId && file.Validation == "Valid"));
     public bool CanEdit => State is PreparationState.Open or PreparationState.Closed;
 }
 public sealed class PreparationException(string message) : Exception(message);

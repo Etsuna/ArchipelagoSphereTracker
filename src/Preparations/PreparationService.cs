@@ -408,6 +408,23 @@ public sealed partial class PreparationService
         await NotifyAsync(guild, channel);
     }
 
+    private static PreparationRoom SelectGenerationInputs(PreparationRoom room)
+    {
+        var owners = room.Files.Where(file => file.Validation == "Valid")
+            .Select(file => file.UserId).ToHashSet(StringComparer.Ordinal);
+        var participants = room.Participants.Where(player => owners.Contains(player.UserId)).ToArray();
+        var included = participants.Select(player => player.UserId).ToHashSet(StringComparer.Ordinal);
+        return room with { Participants = participants,
+            Files = room.Files.Where(file => file.Validation == "Valid" && included.Contains(file.UserId)).ToArray() };
+    }
+
+    private static async Task RemoveUnvalidatedGenerationFilesAsync(SQLiteConnection connection, PreparationRoom room)
+    {
+        if (room.Files.All(file => file.Validation == "Valid")) return;
+        await Execute(connection, "DELETE FROM PreparationFiles WHERE PreparationId=@id AND Validation!='Valid'", ("@id", room.Id));
+        await InvalidateTestAsync(connection, room.Id);
+    }
+
     public async Task GenerateAsync(string guild, string channel, string actor, bool skipBalancing, bool testOnly = false,
         string? webHostUserId = null, string? expectedRoom = null, string? actorDisplayName = null)
     {
@@ -416,14 +433,17 @@ public sealed partial class PreparationService
         await MutateManagedAsync(guild, channel, actor, async (connection, room) =>
         {
             Editable(room);
-            if (testOnly ? room.Files.Count == 0 || room.Files.Any(file => file.Validation != "Valid") : !room.CanGenerate)
+            if (testOnly && (room.Files.Count == 0 || room.Files.Any(file => file.Validation != "Valid")))
+                throw new PreparationException(Resource.PrepInvalidYaml);
+            if (!testOnly && !room.CanGenerate)
                 throw new PreparationException(Resource.PrepNotEveryoneReady);
             if (!testOnly && room.NeedsWebHostSession)
                 await SaveHostingCredentialAsync(connection, room, webHostUserId, actor, actorDisplayName);
-            frozen = room;
+            frozen = testOnly ? room : SelectGenerationInputs(room);
+            if (!testOnly) await RemoveUnvalidatedGenerationFilesAsync(connection, room);
             await Execute(connection, """
                 INSERT INTO PreparationRuns(Id,PreparationId,SnapshotJson,State,CreatedAtUtc) VALUES(@run,@id,@snapshot,'Validating',@now)
-                """, ("@run", runId), ("@id", room.Id), ("@snapshot", JsonSerializer.Serialize(room.Files)), ("@now", DateTimeOffset.UtcNow.ToString("O")));
+                """, ("@run", runId), ("@id", room.Id), ("@snapshot", JsonSerializer.Serialize(frozen.Files)), ("@now", DateTimeOffset.UtcNow.ToString("O")));
             await Execute(connection, "UPDATE RoomPreparations SET State='Validating',RunId=@run,LastError=NULL WHERE Id=@id", ("@run", runId), ("@id", room.Id));
             if (!testOnly) await Execute(connection, "UPDATE PreparationSchedules SET State='Consumed' WHERE PreparationId=@id", ("@id",room.Id));
         }, expectedRoom:expectedRoom);

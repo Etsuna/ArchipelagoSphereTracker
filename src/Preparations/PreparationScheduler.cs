@@ -142,7 +142,7 @@ public sealed partial class PreparationService
                         var stage = ReminderStage(remaining);
                         if (stage <= room.Schedule.ReminderStage) return;
                         await Execute(connection, "UPDATE PreparationSchedules SET ReminderStage=@stage WHERE PreparationId=@id", ("@stage",stage),("@id",room.Id));
-                        users = room.Participants.Where(player => !player.Ready || !room.Files.Any(file => file.UserId==player.UserId) ||
+                        users = room.Participants.Where(player => !room.Files.Any(file => file.UserId==player.UserId) ||
                                 room.Files.Any(file => file.UserId==player.UserId && file.Validation!="Valid"))
                             .Select(player => new PreparationReminder(player.UserId,room.Files.Any(file => file.UserId==player.UserId))).ToArray();
                         if (users.Count > 0)
@@ -156,13 +156,21 @@ public sealed partial class PreparationService
                         }
                         return;
                     }
-                    var eligible = room.Participants.Where(player => player.Ready && room.Files.Any(file => file.UserId==player.UserId) &&
-                        room.Files.Where(file => file.UserId==player.UserId).All(file => file.Validation=="Valid")).ToArray();
-                    var included = eligible.Select(player => player.UserId).ToHashSet(StringComparer.Ordinal);
+                    // Close and claim in the same write transaction: no late join or
+                    // edit can slip between registration closure and the frozen input.
+                    if (room.State == PreparationState.Open)
+                    {
+                        await Execute(connection, "UPDATE RoomPreparations SET State='Closed' WHERE Id=@id", ("@id", room.Id));
+                        room = room with { State = PreparationState.Closed };
+                    }
+                    var selected = SelectGenerationInputs(room);
+                    var included = selected.Participants.Select(player => player.UserId).ToHashSet(StringComparer.Ordinal);
                     users = room.Participants.Where(player => !included.Contains(player.UserId))
                         .Select(player => new PreparationReminder(player.UserId,room.Files.Any(file => file.UserId==player.UserId))).ToArray();
+                    await RemoveUnvalidatedGenerationFilesAsync(connection, room);
+                    room = room with { Files = selected.Files };
                     string? failure = null;
-                    if (eligible.Length == 0) failure = Text("PrepTimerEmpty");
+                    if (selected.Participants.Count == 0) failure = Text("PrepTimerEmpty");
                     else if (room.NeedsWebHostSession && await ReadHostingSessionAsync(connection, room) == null)
                         failure = Resource.PrepWebHostTimerMissingSession;
                     await Execute(connection, "UPDATE PreparationSchedules SET State=@state,ExcludedJson=@excluded WHERE PreparationId=@id",
@@ -170,11 +178,12 @@ public sealed partial class PreparationService
                     if (failure != null)
                     {
                         await Execute(connection, "UPDATE RoomPreparations SET State='Closed',LastError=@error WHERE Id=@id", ("@error",failure),("@id",room.Id));
-                        notice = room with { State=PreparationState.Closed, LastError=failure };
+                        notice = room with { State=PreparationState.Closed, LastError=failure, Schedule=room.Schedule with { State="Failed" } };
                         return;
                     }
                     run = Guid.NewGuid().ToString("N");
-                    frozen = room with { Participants=eligible, Files=room.Files.Where(file => included.Contains(file.UserId)).ToArray(), LastError=null };
+                    frozen = selected with { State=PreparationState.Validating, RunId=run,
+                        LastError=null, Schedule=room.Schedule with { State="Started" } };
                     await Execute(connection, """
                         INSERT INTO PreparationRuns(Id,PreparationId,SnapshotJson,State,CreatedAtUtc)
                         VALUES(@run,@id,@snapshot,'Validating',@now)
@@ -184,15 +193,15 @@ public sealed partial class PreparationService
                 });
                 if (notice != null)
                 {
-                    try { await send(notice, users, due).WaitAsync(TimeSpan.FromSeconds(30),ct); }
-                    catch (Exception error) { Console.WriteLine($"[Preparation] Scheduled notice failed ({error.GetType().Name})."); }
-                    // A failed notice cannot leave a durably claimed generation stuck.
+                    // Start the durably claimed generation before any Discord I/O.
                     if (frozen != null && run != null)
                     {
                         var job = run;
                         var input = frozen;
                         Launch(job, () => RunGenerationAsync(input, job, input.Schedule!.SkipBalancing, false));
                     }
+                    try { await send(notice, users, due).WaitAsync(TimeSpan.FromSeconds(30),ct); }
+                    catch (Exception error) { Console.WriteLine($"[Preparation] Scheduled notice failed ({error.GetType().Name})."); }
                     await NotifyAsync(guild, channel);
                 }
             }

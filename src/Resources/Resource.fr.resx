@@ -2715,7 +2715,7 @@ URL : `{6}`
   <data name="PrepInvalidYaml" xml:space="preserve"><value>YAML invalide. Utilisez un fichier UTF-8 .yaml/.yml de moins de 1 Mio avec 1 à 20 documents joueur Archipelago.</value></data>
   <data name="PrepTooManyFiles" xml:space="preserve"><value>Limite : 20 fichiers YAML par joueur, 200 slots et 16 Mio de YAML par préparation.</value></data>
   <data name="PrepFileNotFound" xml:space="preserve"><value>Ce YAML ne vous appartient pas ou n’existe plus.</value></data>
-  <data name="PrepNotEveryoneReady" xml:space="preserve"><value>Tous les joueurs inscrits doivent être prêts avec des YAML validés avant la génération.</value></data>
+  <data name="PrepNotEveryoneReady" xml:space="preserve"><value>Impossible de générer : aucun participant ne dispose d’un YAML valide.</value></data>
   <data name="PrepLauncherMissing" xml:space="preserve"><value>Le lanceur de génération Archipelago n’est pas installé sur cette instance AST.</value></data>
   <data name="PrepGenerationFailed" xml:space="preserve"><value>La validation ou la génération Archipelago a échoué.</value></data>
   <data name="PrepGenerated" xml:space="preserve"><value>Génération terminée. Les données seront supprimées dès publication du ZIP ou de son lien sur Discord. Après hébergement de l’archive, utilisez /add-url pour démarrer le suivi.</value></data>
@@ -2748,7 +2748,7 @@ URL : `{6}`
   <data name="PrepSlots" xml:space="preserve"><value>Slots / jeux</value></data>
   <data name="PrepReadiness" xml:space="preserve"><value>Disponibilité</value></data>
   <data name="PrepSummary" xml:space="preserve"><value>{0}/{1} joueurs · {2} prêts · {3} slots</value></data>
-  <data name="PrepInstructions" xml:space="preserve"><value>Inscrivez-vous, déposez vos YAML via /organize-room ou le portail, puis déclarez-vous prêt. Modifier un fichier remet votre statut à « pas prêt ».</value></data>
+  <data name="PrepInstructions" xml:space="preserve"><value>Inscrivez-vous et déposez vos YAML via /organize-room ou le portail. Le statut « prêt » confirme votre disponibilité, mais reste facultatif pour générer. Seuls les YAML validés sont utilisés ; les autres fichiers sont supprimés au lancement.</value></data>
   <data name="PrepQueued" xml:space="preserve"><value>Tâche en attente. Le message de préparation et le portail se mettent à jour automatiquement.</value></data>
   <data name="PrepSaved" xml:space="preserve"><value>Préparation mise à jour.</value></data>
   <data name="PrepCreated" xml:space="preserve"><value>Préparation créée : &lt;#{0}&gt;</value></data>
@@ -2782,7 +2782,7 @@ URL : `{6}`
   <data name="PrepValidationNote" xml:space="preserve"><value>Chaque fichier est testé par Archipelago. L’ensemble figé est retesté avant génération. Les noms avec variables ou pondérations sont résolus à la génération.</value></data>
   <data name="PrepTestPassed" xml:space="preserve"><value>L’ensemble des YAML a passé la validation.</value></data>
   <data name="PrepManage" xml:space="preserve"><value>Commandes de l’organisateur</value></data>
-  <data name="PrepGenerateConfirm" xml:space="preserve"><value>Générer avec les joueurs prêts et leurs YAML figés actuels ?</value></data>
+  <data name="PrepGenerateConfirm" xml:space="preserve"><value>Générer avec tous les YAML validés, y compris ceux des joueurs non prêts ? Les autres fichiers seront supprimés et les personnes sans YAML valide seront exclues de cette génération.</value></data>
   <data name="PrepInvite" xml:space="preserve"><value>Inviter un joueur</value></data>
   <data name="PrepOptionUser" xml:space="preserve"><value>joueur</value></data>
   <data name="PrepUserDescription" xml:space="preserve"><value>Membre du serveur à inviter dans un thread privé de préparation.</value></data>
@@ -2854,13 +2854,13 @@ Vous êtes inscrits, mais vous n’avez pas encore envoyé de YAML. Merci d’en
   <data name="PrepTimer" xml:space="preserve"><value>Timer de génération</value></data>
   <data name="PrepTimerDeadline" xml:space="preserve"><value>Date et heure locales</value></data>
   <data name="PrepTimerHelp" xml:space="preserve"><value>Heure du fuseau de votre ordinateur, dans les 30 prochains jours. Vide pour désactiver le timer.</value></data>
-  <data name="PrepTimerPolicy" xml:space="preserve"><value>À l’échéance, seuls les participants prêts dont tous les YAML sont validés sont inclus. Les autres sont exclus de cette génération. Rappels automatiques 24 h, 6 h et 1 h avant l’échéance.</value></data>
+  <data name="PrepTimerPolicy" xml:space="preserve"><value>À l’échéance, chaque participant ayant au moins un YAML valide est inclus, prêt ou non. Seuls ses YAML validés sont utilisés ; les autres fichiers sont supprimés. Les personnes sans YAML valide sont exclues de cette génération. Rappels automatiques 24 h, 6 h et 1 h avant l’échéance.</value></data>
   <data name="PrepTimerInvalid" xml:space="preserve"><value>Choisissez une date et une heure locales valides, dans le futur et sous 30 jours.</value></data>
   <data name="PrepDeadlineReached" xml:space="preserve"><value>L’échéance de préparation est atteinte. Attendez la génération automatique ou demandez à un organisateur de modifier le timer.</value></data>
-  <data name="PrepTimerEmpty" xml:space="preserve"><value>Génération programmée arrêtée : aucun participant prêt ne dispose d’un ensemble de YAML validé. Les organisateurs peuvent corriger la préparation puis générer manuellement ou fixer une nouvelle échéance.</value></data>
-  <data name="PrepTimerStarted" xml:space="preserve"><value>Génération programmée lancée avec {0} participants prêts. {1} participations incomplètes ont été exclues de cette génération.</value></data>
-  <data name="PrepTimerBoard" xml:space="preserve"><value>Génération automatique : &lt;t:{0}:F&gt; (&lt;t:{0}:R&gt;). Seuls les participants prêts dont tous les YAML sont validés seront inclus.</value></data>
-  <data name="PrepTimerReminder" xml:space="preserve"><value>{0} Génération automatique prévue &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;). Déposez vos YAML valides et confirmez votre disponibilité avant l’échéance, sinon vous serez exclus de cette génération.</value></data>
+  <data name="PrepTimerEmpty" xml:space="preserve"><value>Génération programmée arrêtée : aucun participant ne dispose d’un YAML valide. Les fichiers non validés ont été supprimés. Les organisateurs peuvent corriger la préparation puis générer manuellement ou fixer une nouvelle échéance.</value></data>
+  <data name="PrepTimerStarted" xml:space="preserve"><value>Échéance atteinte : inscriptions fermées. Génération automatique lancée avec {0} participants ayant des YAML valides, prêts ou non. {1} participants sans YAML valide sont exclus de cette génération. Seuls les fichiers validés sont conservés.</value></data>
+  <data name="PrepTimerBoard" xml:space="preserve"><value>Génération automatique : &lt;t:{0}:F&gt; (&lt;t:{0}:R&gt;). Tous les YAML validés seront inclus, même sans statut prêt. Les fichiers non validés seront supprimés et les personnes sans YAML valide seront exclues de cette génération.</value></data>
+  <data name="PrepTimerReminder" xml:space="preserve"><value>{0} Génération automatique prévue &lt;t:{1}:F&gt; (&lt;t:{1}:R&gt;). Déposez ou corrigez vos YAML avant l’échéance : seuls les fichiers validés seront utilisés, même sans statut prêt. Les autres fichiers seront supprimés ; une personne sans YAML valide sera exclue de cette génération.</value></data>
   <data name="PrepDestination" xml:space="preserve"><value>Dans quel salon organiser la préparation ?</value></data>
   <data name="PrepExistingRoom" xml:space="preserve"><value>Choisir un salon existant</value></data>
   <data name="PrepTrackingDestination" xml:space="preserve"><value>Où installer le suivi de la room après la génération ?</value></data>

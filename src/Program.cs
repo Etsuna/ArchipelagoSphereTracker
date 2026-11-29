@@ -299,13 +299,13 @@ if (args.Length == 0)
         {
             await BotCommands.RegisterCommandsAsync();
             Console.WriteLine(Resource.ProgramBotIsConnected);
+            PreparationDiscord.StartScheduler();
 
             TrackingDataManager.StartTracking();
             await WebPortalPages.EnsureSharedCommandsPagesAsync();
             await WebPortalPages.EnsureMissingUserPagesAsync();
             WebPortalServer.Start();
             await PreparationDiscord.RefreshBoardsAsync();
-            PreparationDiscord.StartScheduler();
 
             if (Declare.ExportMetrics && !string.IsNullOrEmpty(Declare.MetricsPort))
             {

@@ -12,7 +12,7 @@ Choisir ensuite où installer le suivi après la génération. Il peut utiliser 
 
 1. Cliquer **S’inscrire**.
 2. Déposer ses YAML dans ce même salon via `/send-yaml file:…`, `/ast file:…`, `/organize-room fichier:…` (option `file` en anglais), ou le portail. Les commandes et le portail utilisent la même préparation.
-3. Attendre la validation Archipelago, puis cliquer **Prêt**.
+3. Attendre la validation Archipelago. Cliquer **Prêt** permet de confirmer sa disponibilité, sans être obligatoire pour participer à la génération.
 
 Un changement ou retrait de fichier remet son propriétaire à **Pas prêt**. Chaque joueur ne peut télécharger, remplacer ou supprimer que ses propres YAML. Le tableau expose les slots, jeux et statuts, sans publier le contenu des YAML ou les diagnostics personnels des autres joueurs.
 
@@ -56,6 +56,12 @@ Le bot publie un message dans le salon quand une date limite est fixée ou modif
 avec l’heure UTC, l’heure locale Discord et le compte à rebours. Réenregistrer la
 même échéance ne publie pas de nouvelle annonce.
 
+Le timer est vérifié toutes les **10 secondes**, sans attendre le rafraîchissement
+du portail. À l’échéance, les inscriptions encore ouvertes sont fermées et les
+YAML validés sont figés dans la même transaction, quel que soit le statut prêt.
+La validation puis la génération démarrent automatiquement, même si l’annonce
+Discord est lente ou échoue. Les inscriptions déjà fermées restent fermées.
+
 Le bot relance les participants incomplets **24 h, 6 h et 1 h** avant l’échéance,
 en mentionnant uniquement les personnes concernées. Les seuils déjà dépassés lors
 de la programmation ne sont pas envoyés immédiatement. Après une interruption,
@@ -63,11 +69,12 @@ seul le rappel pertinent le plus proche est envoyé, sans rafale de rappels anci
 Le délai de cinq minutes des relances manuelles est partagé avec les rappels automatiques.
 
 À l’échéance, les modifications des participants sont bloquées. Le bot retient
-uniquement les participants **prêts**, avec **au moins un YAML et tous leurs YAML
-validés**. Un participant sans YAML, non prêt, ou possédant un fichier invalide
-ou encore en validation est exclu de cette génération, avec tous ses fichiers.
-Les données exclues restent disponibles pour correction si la génération échoue ;
-elles suivent le nettoyage normal après transmission réussie de l’archive.
+tous les participants ayant **au moins un YAML valide**, qu’ils soient prêts ou non.
+Pour une personne ayant plusieurs fichiers, seuls ses YAML déjà validés sont inclus ;
+ses fichiers invalides ou encore non validés sont supprimés de la préparation.
+Un participant sans fichier ou sans aucun YAML valide est exclu de cette génération.
+Son inscription n’est pas effacée. Les YAML valides restent disponibles pour une
+nouvelle tentative si la validation de l’ensemble ou la génération échoue.
 Le bot annonce le nombre de participants retenus et exclus, reteste l’ensemble,
 puis génère et transmet le ZIP selon le parcours habituel.
 
@@ -76,7 +83,8 @@ la préparation est fermée et un message explique la situation. En cas d’erre
 de génération, les données sont conservées. Il faut corriger puis générer
 manuellement ou programmer une nouvelle échéance ; les échecs ne tournent pas en boucle.
 
-Le contrôle des échéances se fait chaque minute quand le bot est connecté. Une
+Après le démarrage du bot, les échéances sont contrôlées toutes les 10 secondes,
+y compris pendant une déconnexion Discord temporaire. Une
 échéance non encore déclenchée survit à un redémarrage et sera traitée au retour
 du bot si elle est dépassée. Une génération déjà lancée puis interrompue reste
 à reprendre manuellement. Une génération manuelle consomme le timer actif pour
@@ -96,7 +104,7 @@ préparations existantes ni activer de timer par défaut.
 
 **Fermer les inscriptions** bloque seulement les nouveaux inscrits ; les participants peuvent encore corriger leurs fichiers. **Tester les YAML** teste l’ensemble sans ZIP et sans exiger que tous soient prêts.
 
-**Générer** exige au moins un joueur, tous prêts, et au moins un YAML valide par joueur. AST fige les fichiers, bloque les modifications, reteste l’ensemble puis génère le ZIP. Chaque processus est limité à 30 minutes. Les validations et générations de ce parcours sont exécutées une à la fois. Un échec de génération conserve la préparation pour permettre sa correction.
+**Générer** applique la même sélection que le timer : tous les YAML validés sont retenus, même sans statut prêt. Les fichiers non validés sont supprimés et les personnes sans YAML valide sont exclues de cette génération. Il faut au moins un YAML valide pour lancer le processus. AST fige les fichiers, bloque les modifications, reteste l’ensemble puis génère le ZIP. Chaque processus est limité à 30 minutes. Les validations et générations de ce parcours sont exécutées une à la fois. Un échec de génération conserve la préparation pour permettre sa correction.
 
 Après réussite :
 

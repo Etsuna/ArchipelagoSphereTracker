@@ -159,8 +159,49 @@ public sealed class PreparationScheduleTests
         Assert.Equal(1, generator.Runs);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Expiry_closes_registrations_and_starts_generation_before_the_discord_notice_finishes(bool alreadyClosed)
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var generator = new Generator();
+        var service = Service(scope, generator, clock);
+        await Create(service, 1);
+        await Ready(service);
+        if (alreadyClosed) await service.SetStateAsync("g", "c", "owner", PreparationState.Closed);
+        var enteredNotice = new TaskCompletionSource<PreparationRoom>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseNotice = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        clock.Now += TimeSpan.FromHours(1);
+        var tick = service.RunSchedulesOnceAsync(async (room, users, due) => {
+            enteredNotice.TrySetResult(room);
+            await releaseNotice.Task;
+        });
+        try
+        {
+            var notice = await enteredNotice.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(PreparationState.Validating, notice.State);
+            Assert.False(notice.CanEdit);
+            Assert.Equal("Started", notice.Schedule!.State);
+            await Assert.ThrowsAsync<PreparationException>(() => service.JoinAsync("g", "c", "late", "Late arrival"));
+            await Assert.ThrowsAsync<PreparationException>(() => service.UploadAsync("g", "c", "ready", "late.yaml", Yaml));
+            await service.WaitForJobsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, generator.Runs);
+            Assert.Equal(PreparationState.Generated, (await service.GetAsync("g", "c"))!.State);
+            Assert.False(tick.IsCompleted); // The notification is still blocked.
+            await service.RunSchedulesOnceAsync(NoNotice);
+            Assert.Equal(1, generator.Runs);
+        }
+        finally
+        {
+            releaseNotice.TrySetResult();
+            await tick;
+        }
+    }
+
     [Fact]
-    public async Task Deadline_survives_restart_and_concurrent_ticks_generate_once_with_only_complete_ready_participants()
+    public async Task Deadline_survives_restart_and_concurrent_ticks_generate_once_with_valid_files_regardless_of_readiness()
     {
         using var scope=new TestDatabaseScope(); var clock=new Clock(); var generator=new Generator();
         var service=Service(scope,generator,clock); await Create(service); await Ready(service);
@@ -180,13 +221,96 @@ public sealed class PreparationScheduleTests
         { notices.Add((users.Select(user=>user.UserId).ToArray(),due)); return Task.CompletedTask; }
         await Task.WhenAll(service.RunSchedulesOnceAsync(Notice),restarted.RunSchedulesOnceAsync(Notice));
         await service.WaitForJobsAsync(); await restarted.WaitForJobsAsync();
-        Assert.Equal(1,generator.Runs); Assert.Single(generator.Contents);
+        Assert.Equal(1,generator.Runs); Assert.Equal(2,generator.Contents.Length);
         var sent=Assert.Single(notices); Assert.True(sent.Due);
-        Assert.Equal(new[]{"invalid","missing","not-ready"},sent.Users.OrderBy(user=>user));
+        Assert.Equal(new[]{"invalid","missing"},sent.Users.OrderBy(user=>user));
         var room=(await restarted.GetAsync("g","c"))!;
         Assert.Equal(PreparationState.Generated,room.State);
-        Assert.Equal(4,room.Participants.Count); Assert.Equal(3,room.Files.Count); // excluded inputs retained until delivery
+        Assert.Equal(4,room.Participants.Count); Assert.Equal(2,room.Files.Count); // Only validated files survive selection.
         await restarted.RunSchedulesOnceAsync(Notice); Assert.Equal(1,generator.Runs);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Manual_and_timed_generation_keep_only_valid_files_and_include_not_ready_players(bool automatic, bool markedReady)
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var generator = new Generator();
+        var service = Service(scope, generator, clock);
+        await Create(service, 1);
+        foreach (var user in new[] { "valid", "mixed", "invalid", "missing", "pending" })
+            await service.JoinAsync("g", "c", user, user);
+        var valid = Yaml.Replace("Alice", "ValidPlayer");
+        var mixed = Yaml.Replace("Alice", "MixedPlayer");
+        await service.UploadAsync("g", "c", "valid", "valid.yaml", valid);
+        await service.UploadAsync("g", "c", "mixed", "valid.yaml", mixed);
+        await service.UploadAsync("g", "c", "mixed", "bad.yaml", Yaml);
+        await service.UploadAsync("g", "c", "invalid", "bad.yaml", Yaml);
+        await service.UploadAsync("g", "c", "pending", "pending.yaml", Yaml);
+        await service.WaitForJobsAsync();
+        await Db.WriteAsync(async connection => {
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE PreparationFiles SET Validation='Invalid' WHERE FileName='bad.yaml'; " +
+                "UPDATE PreparationFiles SET Validation='Pending' WHERE FileName='pending.yaml'; " +
+                "UPDATE PreparationParticipants SET Ready=@ready";
+            command.Parameters.AddWithValue("@ready", markedReady ? 1 : 0);
+            await command.ExecuteNonQueryAsync();
+        });
+        Assert.True((await service.GetAsync("g", "c"))!.CanGenerate);
+        if (automatic)
+        {
+            clock.Now += TimeSpan.FromHours(1);
+            await service.RunSchedulesOnceAsync((room, users, due) => {
+                Assert.True(due);
+                Assert.Equal(new[] { "invalid", "missing", "pending" }, users.Select(user => user.UserId).OrderBy(user => user));
+                Assert.Equal(new[] { "mixed", "valid" }, room.Participants.Select(user => user.UserId).OrderBy(user => user));
+                return Task.CompletedTask;
+            });
+        }
+        else await service.GenerateAsync("g", "c", "owner", false);
+        await service.WaitForJobsAsync();
+        Assert.Equal(1, generator.Runs);
+        Assert.Equal(new[] { valid, mixed }.OrderBy(value => value), generator.Contents.OrderBy(value => value));
+        var saved = (await service.GetAsync("g", "c"))!;
+        Assert.Equal(PreparationState.Generated, saved.State);
+        Assert.Equal(5, saved.Participants.Count); // Exclusion does not erase registrations.
+        Assert.Equal(2, saved.Files.Count);
+        Assert.All(saved.Files, file => Assert.Equal("Valid", file.Validation));
+        await using var connection = await Db.OpenReadAsync();
+        using var snapshot = connection.CreateCommand();
+        snapshot.CommandText = "SELECT SnapshotJson FROM PreparationRuns";
+        var frozen = JsonSerializer.Deserialize<List<PreparationFile>>((string)(await snapshot.ExecuteScalarAsync())!)!;
+        Assert.Equal(2, frozen.Count);
+        Assert.All(frozen, file => Assert.Equal("Valid", file.Validation));
+    }
+
+    [Fact]
+    public async Task An_expired_timer_with_only_invalid_files_removes_them_without_generating()
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var generator = new Generator();
+        var service = Service(scope, generator, clock);
+        await Create(service, 1);
+        await Ready(service);
+        await Db.WriteAsync(async connection => {
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE PreparationFiles SET Validation='Invalid'";
+            await command.ExecuteNonQueryAsync();
+        });
+        clock.Now += TimeSpan.FromHours(1);
+        await service.RunSchedulesOnceAsync(NoNotice);
+        await service.WaitForJobsAsync();
+        var room = (await service.GetAsync("g", "c"))!;
+        Assert.Equal(PreparationState.Closed, room.State);
+        Assert.Equal("Failed", room.Schedule!.State);
+        Assert.Empty(room.Files);
+        Assert.Single(room.Participants);
+        Assert.Equal(0, generator.Runs);
     }
 
     [Fact]
@@ -195,6 +319,9 @@ public sealed class PreparationScheduleTests
         using var scope=new TestDatabaseScope(); var clock=new Clock(); var generator=new Generator();
         var service=Service(scope,generator,clock); await Create(service); await Ready(service);
         await service.JoinAsync("g","c","late","late");
+        await service.JoinAsync("g","c","not-ready","not-ready");
+        await service.UploadAsync("g","c","not-ready","valid.yaml",Yaml);
+        await service.WaitForJobsAsync();
         var reminders=new List<string[]>();
         Task Send(PreparationRoom room,IReadOnlyList<PreparationReminder> users,bool due)
         { Assert.False(due); reminders.Add(users.Select(user=>user.UserId).ToArray()); return Task.CompletedTask; }
