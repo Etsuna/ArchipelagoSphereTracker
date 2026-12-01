@@ -334,6 +334,73 @@ public sealed class PreparationScheduleTests
     }
 
     [Fact]
+    public async Task All_three_reminder_thresholds_are_sent_once_to_players_needing_yaml_even_after_restart()
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var generator = new Generator();
+        var service = Service(scope, generator, clock);
+        var room = await Create(service);
+        await Ready(service);
+        await service.JoinAsync("g", "c", "missing", "Missing YAML");
+        await service.JoinAsync("g", "c", "valid-not-ready", "Valid YAML");
+        await service.UploadAsync("g", "c", "valid-not-ready", "valid.yaml", Yaml);
+        await service.JoinAsync("g", "c", "invalid", "Invalid YAML");
+        await service.UploadAsync("g", "c", "invalid", "invalid.yaml", Yaml);
+        await service.WaitForJobsAsync();
+        await Db.WriteAsync(async connection => {
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE PreparationFiles SET Validation='Invalid' WHERE UserId='invalid';";
+            await command.ExecuteNonQueryAsync();
+        });
+        var reminders = new List<TimeSpan>();
+        Task Send(PreparationRoom notice, IReadOnlyList<PreparationReminder> users, bool due)
+        {
+            Assert.False(due);
+            Assert.Equal(new[] { "invalid", "missing" }, users.Select(user => user.UserId).OrderBy(user => user));
+            reminders.Add(notice.Schedule!.Deadline - clock.Now);
+            return Task.CompletedTask;
+        }
+        foreach (var hours in new[] { 24, 6, 1 })
+        {
+            clock.Now = room.Schedule!.Deadline.AddHours(-hours);
+            var restarted = Service(scope, generator, clock);
+            await Task.WhenAll(service.RunSchedulesOnceAsync(Send), restarted.RunSchedulesOnceAsync(Send));
+            await restarted.RunSchedulesOnceAsync(Send);
+        }
+        Assert.Equal(new[] { TimeSpan.FromHours(24), TimeSpan.FromHours(6), TimeSpan.FromHours(1) }, reminders);
+        Assert.Equal(0, generator.Runs);
+    }
+
+    [Theory]
+    [InlineData(24, 1)]
+    [InlineData(6, 2)]
+    [InlineData(1, 3)]
+    public async Task Confirming_an_unchanged_deadline_does_not_consume_a_due_reminder(int hours, int expectedStage)
+    {
+        using var scope = new TestDatabaseScope();
+        var clock = new Clock();
+        var service = Service(scope, new Generator(), clock);
+        var room = await Create(service);
+        await service.JoinAsync("g", "c", "late", "Late YAML");
+        clock.Now = room.Schedule!.Deadline.AddHours(-hours);
+        await service.ScheduleAsync("g", "c", "owner", room.Schedule.Deadline);
+        Assert.Equal(0, (await service.GetAsync("g", "c"))!.Schedule!.ReminderStage);
+        var notices = 0;
+        Task Send(PreparationRoom notice, IReadOnlyList<PreparationReminder> users, bool due)
+        {
+            notices++;
+            Assert.False(due);
+            Assert.Equal("late", Assert.Single(users).UserId);
+            return Task.CompletedTask;
+        }
+        await service.RunSchedulesOnceAsync(Send);
+        await service.RunSchedulesOnceAsync(Send);
+        Assert.Equal(1, notices);
+        Assert.Equal(expectedStage, (await service.GetAsync("g", "c"))!.Schedule!.ReminderStage);
+    }
+
+    [Fact]
     public async Task No_eligible_participants_closes_without_generating_and_can_be_rescheduled()
     {
         using var scope=new TestDatabaseScope(); var clock=new Clock(); var generator=new Generator();
@@ -395,7 +462,7 @@ public sealed class PreparationScheduleTests
     }
 
     [Fact]
-    public async Task Timers_observe_manual_reminder_cooldown_and_manual_management_still_works()
+    public async Task Timers_defer_reminders_until_manual_cooldown_expires_and_manual_management_still_works()
     {
         using var scope=new TestDatabaseScope(); var clock=new Clock(); var generator=new Generator();
         var service=Service(scope,generator,clock,(_,_,user)=>Task.FromResult(user=="manager"));
@@ -406,6 +473,20 @@ public sealed class PreparationScheduleTests
         var notices=0;
         await service.RunSchedulesOnceAsync((_,_,_)=>{notices++;return Task.CompletedTask;});
         Assert.Equal(0,notices);
+        Assert.Equal(0,(await service.GetAsync("g","c"))!.Schedule!.ReminderStage);
+        clock.Now+=TimeSpan.FromMinutes(4); // Five minutes after the manual reminder.
+        var restarted=Service(scope,generator,clock,(_,_,user)=>Task.FromResult(user=="manager"));
+        Task Send(PreparationRoom room,IReadOnlyList<PreparationReminder> users,bool due)
+        {
+            Assert.False(due);
+            Assert.Equal("late",Assert.Single(users).UserId);
+            notices++;
+            return Task.CompletedTask;
+        }
+        await restarted.RunSchedulesOnceAsync(Send);
+        await service.RunSchedulesOnceAsync(Send);
+        Assert.Equal(1,notices);
+        Assert.Equal(1,(await service.GetAsync("g","c"))!.Schedule!.ReminderStage);
         await service.ScheduleAsync("g","c","manager",null);
         await Ready(service,"late");
         await service.GenerateAsync("g","c","manager",false); await service.WaitForJobsAsync();

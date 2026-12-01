@@ -52,7 +52,6 @@ public static class PreparationDiscord
             PreparationService.Instance.Changed += UpdateBoardAsync;
             PreparationService.Instance.Removed += ClearBoardAsync;
             PreparationService.Instance.RegistrationsClosed += RemindAfterCloseAsync;
-            PreparationService.Instance.EveryoneReady += NotifyManagersAsync;
             PreparationService.Instance.ScheduleChanged += AnnounceScheduleAsync;
         }
     }
@@ -560,24 +559,6 @@ public static class PreparationDiscord
                 await target.SendMessageAsync(string.Format(template, mentions),
                     allowedMentions:new AllowedMentions { UserIds = ids });
             }
-    }
-
-    private static async Task NotifyManagersAsync(PreparationRoom room)
-    {
-        var ids = new HashSet<ulong> { ulong.Parse(room.OwnerId) };
-        var managers = await AstRoleBindingsCommands.GetGuildManagersAsync(room.GuildId);
-        var managerIds = managers.Select(binding => binding.UserId).Append(Declare.InstanceOwnerUserId);
-        foreach (var user in managerIds.Distinct(StringComparer.Ordinal))
-        {
-            if (!ulong.TryParse(user,out var id) || ids.Contains(id)) continue;
-            var access = await AstAuthorizationService.CreateDiscordContextAsync(room.GuildId,room.ChannelId,id);
-            if (access != null && AstAuthorizationService.CanUseArchipelagoTools(access) &&
-                AstAuthorizationService.IsAllowed(AstAuthorizationLevel.GuildManager,access)) ids.Add(id);
-        }
-        var target = await ResolveMessageChannelAsync(room.ChannelId);
-        foreach (var batch in ids.Chunk(40))
-            await target.SendMessageAsync(string.Format(Text("PrepEveryoneReady"),string.Join(" ",batch.Select(id => $"<@{id}>"))),
-                allowedMentions:new AllowedMentions { UserIds=batch.ToList() });
     }
 
     private static async Task<IMessageChannel> ResolveMessageChannelAsync(string channel)

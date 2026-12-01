@@ -101,7 +101,9 @@ public sealed partial class PreparationService
         return Execute(connection, """
             INSERT INTO PreparationSchedules(PreparationId,DeadlineUtc,State,SkipBalancing,ReminderStage)
             VALUES(@id,@due,'Scheduled',@skip,@stage)
-            ON CONFLICT(PreparationId) DO UPDATE SET DeadlineUtc=@due,State='Scheduled',SkipBalancing=@skip,ReminderStage=@stage,ExcludedJson='[]'
+            ON CONFLICT(PreparationId) DO UPDATE SET DeadlineUtc=@due,State='Scheduled',SkipBalancing=@skip,
+                ReminderStage=CASE WHEN PreparationSchedules.State='Scheduled' AND PreparationSchedules.DeadlineUtc=@due
+                    THEN PreparationSchedules.ReminderStage ELSE @stage END,ExcludedJson='[]'
             """, ("@id",roomId), ("@due",deadline.ToString("O")),
             ("@skip",skipBalancing ? 1 : 0), ("@stage",ReminderStage(duration)));
     }
@@ -141,7 +143,6 @@ public sealed partial class PreparationService
                     {
                         var stage = ReminderStage(remaining);
                         if (stage <= room.Schedule.ReminderStage) return;
-                        await Execute(connection, "UPDATE PreparationSchedules SET ReminderStage=@stage WHERE PreparationId=@id", ("@stage",stage),("@id",room.Id));
                         users = room.Participants.Where(player => !room.Files.Any(file => file.UserId==player.UserId) ||
                                 room.Files.Any(file => file.UserId==player.UserId && file.Validation!="Valid"))
                             .Select(player => new PreparationReminder(player.UserId,room.Files.Any(file => file.UserId==player.UserId))).ToArray();
@@ -154,6 +155,9 @@ public sealed partial class PreparationService
                                 ("@id",room.Id),("@now",_clock.GetUtcNow().ToString("O")));
                             notice = room;
                         }
+                        // A cooldown defers the reminder; it must not consume this
+                        // threshold, otherwise later ticks will never send it.
+                        await Execute(connection, "UPDATE PreparationSchedules SET ReminderStage=@stage WHERE PreparationId=@id", ("@stage",stage),("@id",room.Id));
                         return;
                     }
                     // Close and claim in the same write transaction: no late join or
