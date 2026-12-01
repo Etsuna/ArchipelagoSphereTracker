@@ -20,9 +20,19 @@ Pour un envoi groupé, sélectionner plusieurs `.yaml`/`.yml` dans le sélecteur
 
 Limites : 1 Mio UTF-8 et 20 documents par fichier, 20 fichiers par joueur, 200 slots et 16 Mio de YAML par préparation. Les noms avec variables ou pondérations sont résolus à la génération.
 
+## Choisir ses filtres de notifications
+
+Après validation des YAML, la page de préparation affiche **Filtres de notifications** sous les fichiers du joueur connecté. Chaque jeu validé dispose d’un choix et d’un bouton **Enregistrer le filtre**. Les catégories choisies ne déclencheront pas de mention ; **Aucun** ne filtre aucune catégorie. Un YAML avec plusieurs jeux possibles propose un filtre pour chacun de ces jeux.
+
+Ces réglages sont personnels : même un organisateur ne peut pas modifier ceux d’un autre joueur. Ils persistent après redémarrage, sans remettre le joueur à « Pas prêt », et sont appliqués aux alias créés automatiquement après l’hébergement et le rattachement au suivi. Si plusieurs de vos YAML utilisent le même jeu, ils partagent ce réglage dans la préparation.
+
+Pour un alias déjà enregistré, ouvrir **Vos alias → Filtres de notifications** sur le portail personnel, choisir le filtre et l’enregistrer. L’association, les récaps et les objets déjà reçus sont conservés. Une relance du rattachement automatique ne remplace pas un filtre modifié ensuite par le joueur.
+
+Le **Récap en cours** du portail personnel propose aussi un filtre d’affichage indépendant : cases par catégorie d’objet, recherche par nom et bouton **Tout afficher**. Les choix sont mémorisés pour ce joueur et cette room dans le navigateur. Les objets masqués restent conservés ; ce filtre ne modifie ni les mentions Discord ni les filtres des alias.
+
 ## Relancer les joueurs
 
-La fermeture des inscriptions relance automatiquement les inscrits non prêts. Dès que tous les inscrits sont prêts, le bot mentionne l’organisateur et les gestionnaires AST délégués ayant accès au salon. Le même état prêt ne déclenche qu’une notification.
+La fermeture des inscriptions relance automatiquement les inscrits non prêts. Les statuts restent visibles dans le tableau ; aucun message supplémentaire n’est envoyé lorsque tout le monde est prêt.
 
 L’organisateur et les gestionnaires autorisés par AST disposent du bouton **Relancer les non-prêts**, sur Discord et sur le portail, ainsi que de l’action correspondante de `/organize-room`.
 

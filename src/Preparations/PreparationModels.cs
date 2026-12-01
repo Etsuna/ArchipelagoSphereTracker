@@ -1,11 +1,17 @@
 using ArchipelagoSphereTracker.src.Resources;
 
 public enum PreparationState { Open, Closed, Validating, Generating, Generated, Attaching, Cancelled }
-public sealed record PreparationSlot(string Name, string Game);
+public sealed record PreparationSlot(string Name, string Game)
+{
+    public IReadOnlyList<string> Games { get; init; } = [];
+}
 public sealed record PreparationYamlUpload(string FileName, string Content);
 public sealed record PreparationFile(string Id, string UserId, string FileName, string Content, string Hash,
     string Validation, string? Error, IReadOnlyList<PreparationSlot> Slots);
-public sealed record PreparationParticipant(string UserId, string DisplayName, bool Ready);
+public sealed record PreparationParticipant(string UserId, string DisplayName, bool Ready)
+{
+    public IReadOnlyDictionary<string,string> NotificationFilters { get; init; } = new Dictionary<string,string>();
+}
 public sealed record PreparationReminder(string UserId, bool HasYaml);
 public sealed record PreparationSchedule(DateTimeOffset Deadline, string State, bool SkipBalancing, int ReminderStage);
 public sealed record PreparationHostingCredential(string? UserId, string? DisplayName);
@@ -47,6 +53,11 @@ public static class PreparationSchema
             PreparationId TEXT NOT NULL REFERENCES RoomPreparations(Id) ON DELETE CASCADE,
             UserId TEXT NOT NULL, DisplayName TEXT NOT NULL, Ready INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(PreparationId,UserId));
+        CREATE TABLE IF NOT EXISTS PreparationNotificationFilters (
+            PreparationId TEXT NOT NULL, UserId TEXT NOT NULL, Game TEXT NOT NULL,
+            Flag TEXT NOT NULL CHECK(CAST(Flag AS INTEGER) BETWEEN 0 AND 31),
+            PRIMARY KEY(PreparationId,UserId,Game),
+            FOREIGN KEY(PreparationId,UserId) REFERENCES PreparationParticipants(PreparationId,UserId) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS PreparationFiles (
             Id TEXT PRIMARY KEY, PreparationId TEXT NOT NULL, UserId TEXT NOT NULL,
             FileName TEXT NOT NULL, Content TEXT NOT NULL, Hash TEXT NOT NULL,

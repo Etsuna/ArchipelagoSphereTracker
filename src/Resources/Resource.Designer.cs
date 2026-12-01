@@ -9178,5 +9178,53 @@ namespace ArchipelagoSphereTracker.src.Resources {
             get { return ResourceManager.GetString("NotificationSettingsInvalid", resourceCulture); }
         }
 
+        internal static string WebNotificationFilters {
+            get { return ResourceManager.GetString("WebNotificationFilters", resourceCulture); }
+        }
+
+        internal static string WebNotificationFilterHelp {
+            get { return ResourceManager.GetString("WebNotificationFilterHelp", resourceCulture); }
+        }
+
+        internal static string PrepNotificationFilterHelp {
+            get { return ResourceManager.GetString("PrepNotificationFilterHelp", resourceCulture); }
+        }
+
+        internal static string WebSaveNotificationFilter {
+            get { return ResourceManager.GetString("WebSaveNotificationFilter", resourceCulture); }
+        }
+
+        internal static string WebNotificationFilterSaved {
+            get { return ResourceManager.GetString("WebNotificationFilterSaved", resourceCulture); }
+        }
+
+        internal static string WebNotificationFilterInvalid {
+            get { return ResourceManager.GetString("WebNotificationFilterInvalid", resourceCulture); }
+        }
+
+        internal static string WebRecapFilterHelp {
+            get { return ResourceManager.GetString("WebRecapFilterHelp", resourceCulture); }
+        }
+
+        internal static string WebRecapCategories {
+            get { return ResourceManager.GetString("WebRecapCategories", resourceCulture); }
+        }
+
+        internal static string WebRecapUnknownCategory {
+            get { return ResourceManager.GetString("WebRecapUnknownCategory", resourceCulture); }
+        }
+
+        internal static string WebRecapSearch {
+            get { return ResourceManager.GetString("WebRecapSearch", resourceCulture); }
+        }
+
+        internal static string WebRecapShowAll {
+            get { return ResourceManager.GetString("WebRecapShowAll", resourceCulture); }
+        }
+
+        internal static string WebRecapNoMatchingItems {
+            get { return ResourceManager.GetString("WebRecapNoMatchingItems", resourceCulture); }
+        }
+
     }
 }

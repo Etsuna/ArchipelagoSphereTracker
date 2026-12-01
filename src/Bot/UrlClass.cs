@@ -48,7 +48,8 @@ public class UrlClass
         string CheckFrequency,
         IGuildUser? RequestUser,
         string PollingMode = "automatic",
-        IReadOnlyDictionary<int, string>? PreparedSlotOwners = null);
+        IReadOnlyDictionary<int, string>? PreparedSlotOwners = null,
+        IReadOnlyDictionary<string,IReadOnlyDictionary<string,string>>? PreparedNotificationFilters = null);
 
     public sealed record UrlAddResult(bool Success, string Message, string? TrackingChannelId = null, int PreparedAliases = 0);
 
@@ -179,7 +180,7 @@ public class UrlClass
             {
                 var players = roomInfo.Players.Select((player,index) => (index+1,player.Name,player.Game)).ToList();
                 await AliasChoicesCommands.AddOrReplaceAliasChoiceAsync(guildId,channelId,players);
-                var aliases = await RegisterPreparedAliasesAsync(guildId,channelId,players,options.PreparedSlotOwners);
+                var aliases = await RegisterPreparedAliasesAsync(guildId,channelId,players,options.PreparedSlotOwners,options.PreparedNotificationFilters);
                 return new(true,Resource.UrlArchipelagoRoomConfiguredAndTrackingStarted,channelId,aliases);
             }
             Console.WriteLine("Room Already Exist In Other Thread");
@@ -269,7 +270,7 @@ public class UrlClass
                         await TrackerDatapackageFetcher.SeedDatapackagesFromTrackerAsync(baseUrl, guildId, channelId, rootTracker);
                         await ChannelsAndUrlsCommands.AddOrEditUrlChannelPathAsync(guildId, channelId, patchLinkList);
                         await AliasChoicesCommands.AddOrReplaceAliasChoiceAsync(guildId, channelId, aliasList);
-                        preparedAliases = await RegisterPreparedAliasesAsync(guildId,channelId,aliasList,options.PreparedSlotOwners);
+                        preparedAliases = await RegisterPreparedAliasesAsync(guildId,channelId,aliasList,options.PreparedSlotOwners,options.PreparedNotificationFilters);
                         await BotCommands.SendMessageAsync(Resource.TDMAliasUpdated, channelId);
                         var info = await HelperClass.Info(channelId, guildId);
                         await BotCommands.SendMessageAsync(info, channelId);
@@ -328,14 +329,19 @@ public class UrlClass
     }
 
     internal static async Task<int> RegisterPreparedAliasesAsync(string guild, string channel,
-        IReadOnlyList<(int Slot, string Alias, string Game)> players, IReadOnlyDictionary<int,string>? owners)
+        IReadOnlyList<(int Slot, string Alias, string Game)> players, IReadOnlyDictionary<int,string>? owners,
+        IReadOnlyDictionary<string,IReadOnlyDictionary<string,string>>? filters = null)
     {
         if (owners == null || owners.Count != players.Count || players.Any(player => !owners.ContainsKey(player.Slot)))
             return 0;
-        foreach (var (slot, alias, _) in players)
+        foreach (var (slot, alias, game) in players)
         {
             var user = owners[slot];
-            await ReceiverAliasesCommands.InsertReceiverAlias(guild,channel,alias,user,"0");
+            var filter = "0";
+            if (filters != null && filters.TryGetValue(user, out var games) && games.TryGetValue(game, out var selected) &&
+                AliasNotificationFilter.TryNormalize(selected, out var normalized)) filter = normalized;
+            // An attachment retry must preserve later edits to an existing alias.
+            await ReceiverAliasesCommands.InsertReceiverAlias(guild,channel,alias,user,filter);
             if (!await RecapListCommands.CheckIfExists(guild,channel,user,alias))
                 await RecapListCommands.AddOrEditRecapListAsync(guild,channel,user,alias);
         }

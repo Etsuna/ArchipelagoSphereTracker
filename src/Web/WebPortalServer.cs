@@ -103,6 +103,7 @@ public static class WebPortalServer
 
         app.MapGet("/", () => Results.Redirect("/portal/"));
         PreparationWeb.Map(app, (guild, channel, token) => AuthorizePortalAsync(guild, channel, token, AstAuthorizationLevel.GuildMember));
+        PortalAliasFilters.Map(app, (guild, channel, token) => AuthorizePortalAsync(guild, channel, token, AstAuthorizationLevel.GuildMember));
         app.MapGet("/portal", () => Results.Redirect("/portal/"));
 
         app.MapGet("/portal/{guildId}/{channelId}/commands.html", () =>

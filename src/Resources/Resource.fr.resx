@@ -2903,4 +2903,16 @@ Vous êtes inscrits, mais vous n’avez pas encore envoyé de YAML. Merci d’en
   <data name="PrepWebHostSessionAlreadySet" xml:space="preserve"><value>Un identifiant est déjà enregistré. Supprimez-le avant d’en renseigner un autre.</value></data>
   <data name="PrepWebHostSessionRemoved" xml:space="preserve"><value>Identifiant supprimé et timer désactivé. Renseignez le nouvel identifiant puis revalidez l’échéance.</value></data>
   <data name="PrepWebHostSessionRemoveConfirm" xml:space="preserve"><value>Supprimer l’identifiant enregistré ? Le timer sera désactivé ; il faudra le revalider après avoir renseigné un nouvel identifiant.</value></data>
+  <data name="WebNotificationFilters" xml:space="preserve"><value>Filtres de notifications</value></data>
+  <data name="WebNotificationFilterHelp" xml:space="preserve"><value>Choisissez les catégories d’objets qui ne doivent pas vous mentionner. Vos alias et récaps sont conservés.</value></data>
+  <data name="PrepNotificationFilterHelp" xml:space="preserve"><value>Choisissez un filtre pour chacun de vos jeux validés. Il sera appliqué à l’enregistrement automatique de vos alias. Aucun signifie qu’aucune catégorie n’est filtrée.</value></data>
+  <data name="WebSaveNotificationFilter" xml:space="preserve"><value>Enregistrer le filtre</value></data>
+  <data name="WebNotificationFilterSaved" xml:space="preserve"><value>Filtre de notifications enregistré.</value></data>
+  <data name="WebNotificationFilterInvalid" xml:space="preserve"><value>Choisissez un filtre de notifications valide.</value></data>
+  <data name="WebRecapFilterHelp" xml:space="preserve"><value>Affichez uniquement les objets souhaités. Vos choix sont mémorisés pour votre compte et cette room dans ce navigateur. Aucun objet conservé ni réglage de notifications n’est modifié.</value></data>
+  <data name="WebRecapCategories" xml:space="preserve"><value>Catégories à afficher</value></data>
+  <data name="WebRecapUnknownCategory" xml:space="preserve"><value>Catégorie inconnue</value></data>
+  <data name="WebRecapSearch" xml:space="preserve"><value>Rechercher un objet</value></data>
+  <data name="WebRecapShowAll" xml:space="preserve"><value>Tout afficher</value></data>
+  <data name="WebRecapNoMatchingItems" xml:space="preserve"><value>Aucun objet ne correspond à ces filtres. Votre récap conservé reste inchangé.</value></data>
 </root>

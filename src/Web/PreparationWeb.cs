@@ -53,6 +53,10 @@ public static class PreparationWeb
                         files.All(file => file.Validation == "Valid") ? Resource.PrepValid : Resource.PrepInvalid
                 };
             }),
+            notificationFilters = PreparationService.NotificationGames(room,user).Select(game => new
+            {
+                game, filter = me?.NotificationFilters.GetValueOrDefault(game) ?? "0"
+            }),
             files = ownFiles.Select(file => new { id = file.Id, fileName = file.FileName,
                 validation = file.Validation == "Pending" && service.IsValidating(file.Id)
                     ? Resource.ResourceManager.GetString("PrepValidatingFile") : PreparationTexts.Validation(file.Validation),
@@ -152,6 +156,12 @@ public static class PreparationWeb
                         if (uploads.Count > 20) throw new PreparationException(Resource.PrepTooManyFiles);
                     }
                     message = await service.UploadBatchAsync(guild, channel, actor.UserId, uploads);
+                }
+                else if (action == "filter")
+                {
+                    await service.SetNotificationFilterAsync(guild,channel,actor.UserId,
+                        form["game"].FirstOrDefault() ?? "",form["filter"].FirstOrDefault());
+                    message = Resource.ResourceManager.GetString("WebNotificationFilterSaved")!;
                 }
                 else if (action == "remove")
                 {

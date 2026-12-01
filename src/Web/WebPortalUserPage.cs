@@ -19,7 +19,11 @@ public static class WebPortalUserPage
   <meta charset=""utf-8"" />
   <meta name=""viewport"" content=""width=device-width, initial-scale=1"" />
   <title>AST · Sphere Tracker</title>
-  <style>{WebPortalTheme.Styles}</style>
+  <style>{WebPortalTheme.Styles}
+    .recap-category-filters {{ border:0; padding:0; margin:0 0 12px; min-width:0; }}
+    .recap-category-filters legend {{ margin-bottom:8px; }}
+    .recap-search {{ width:320px; max-width:100%; }}
+  </style>
 </head>
 <body data-guild=""{safeGuildId}"" data-channel=""{safeChannelId}"" data-token=""{safeToken}"">
   <header>
@@ -66,6 +70,16 @@ public static class WebPortalUserPage
       <summary><h2>{T("WebCurrentRecap")}</h2></summary>
       <div class=""panel-content"">
         <button class=""button danger"" id=""clear-all-recaps-button"">{T("AstCenterClearAll")}</button>
+        <p class=""meta"" id=""recap-filter-help"">{T("WebRecapFilterHelp")}</p>
+        <fieldset class=""recap-category-filters"" aria-describedby=""recap-filter-help""><legend>{T("WebRecapCategories")}</legend><div class=""toolbar"">
+          <label class=""inline-check""><input type=""checkbox"" data-recap-category=""3"" checked />{T("Required")}</label>
+          <label class=""inline-check""><input type=""checkbox"" data-recap-category=""1"" checked />{T("Progression")}</label>
+          <label class=""inline-check""><input type=""checkbox"" data-recap-category=""2"" checked />{T("Useful")}</label>
+          <label class=""inline-check""><input type=""checkbox"" data-recap-category=""4"" checked />{T("Trap")}</label>
+          <label class=""inline-check""><input type=""checkbox"" data-recap-category=""0"" checked />{T("Filler")}</label>
+          <label class=""inline-check""><input type=""checkbox"" data-recap-category=""Unknown"" checked />{T("WebRecapUnknownCategory")}</label>
+        </div></fieldset>
+        <div class=""toolbar""><label class=""recap-search"">{T("WebRecapSearch")}<input type=""search"" id=""recap-search"" maxlength=""120"" /></label><button type=""button"" class=""button"" id=""recap-show-all"">{T("WebRecapShowAll")}</button></div>
         <div id=""recap-root"" class=""grid""></div>
       </div>
     </details>
@@ -103,6 +117,7 @@ public static class WebPortalUserPage
           <select id=""delete-alias-select""></select>
           <button class=""button danger"" id=""delete-alias-button"">{T("WebDeleteSelectedAlias")}</button>
         </div>
+        <div class=""action-group""><h3>{T("WebNotificationFilters")}</h3><p class=""meta"">{T("WebNotificationFilterHelp")}</p><div id=""alias-notification-filters""></div></div>
         <div class=""action-group companion-group"">
           <label>{T("WebCompanionDescription")}</label>
           <div class=""companion-actions"">
@@ -189,6 +204,7 @@ public static class WebPortalUserPage
   </main>
 
   <script>
+    {WebPortalNotificationFilters.Script}
     const ctx = {{
       guildId: document.body.dataset.guild,
       channelId: document.body.dataset.channel,
@@ -382,7 +398,52 @@ public static class WebPortalUserPage
     slotSearch.addEventListener('input', renderSlotTable);
     [slotGameFilter, slotProgressFilter, slotSort, onlyMySlots].forEach(control => control.addEventListener('change', renderSlotTable));
 
+    const recapCategoryInputs = [...document.querySelectorAll('[data-recap-category]')];
+    const recapSearch = document.getElementById('recap-search');
+    let recapData = [], recapStorageKey = null;
+    const restoreRecapFilters = userId => {{
+      if (!userId) return;
+      // Scope browser preferences to the authenticated user and room. Never store
+      // the private portal token in a preference key or value.
+      const key = 'ast:recap-display:v1:' + JSON.stringify([ctx.guildId, ctx.channelId, String(userId)]);
+      if (key === recapStorageKey) return;
+      recapStorageKey = key;
+      recapCategoryInputs.forEach(input => input.checked = true);
+      recapSearch.value = '';
+      try {{
+        const saved = JSON.parse(localStorage.getItem(key));
+        if (saved && Array.isArray(saved.categories)) {{
+          const categories = new Set(saved.categories.filter(value => typeof value === 'string'));
+          recapCategoryInputs.forEach(input => input.checked = categories.has(input.dataset.recapCategory));
+        }}
+        if (saved && typeof saved.search === 'string') recapSearch.value = saved.search.slice(0,120);
+      }} catch {{ /* Filtering still works when browser storage is unavailable. */ }}
+    }};
+    const saveRecapFilters = () => {{
+      if (recapStorageKey) {{
+        try {{ localStorage.setItem(recapStorageKey, JSON.stringify({{
+          categories:recapCategoryInputs.filter(input => input.checked).map(input => input.dataset.recapCategory),
+          search:recapSearch.value
+        }})); }} catch {{ /* Keep this selection for the current page. */ }}
+      }}
+      renderRecaps(recapData);
+    }};
+    const filterRecapGroups = groups => {{
+      const allowed = new Set(recapCategoryInputs.filter(input => input.checked).map(input => input.dataset.recapCategory));
+      const search = recapSearch.value.trim().toLocaleLowerCase();
+      return (groups || []).filter(group => allowed.has(['0','1','2','3','4'].includes(String(group.flagKey)) ? String(group.flagKey) : 'Unknown'))
+        .map(group => ({{...group,items:(group.items || []).filter(item => !search || item.item.toLocaleLowerCase().includes(search))}}))
+        .filter(group => group.items.length > 0);
+    }};
+    recapCategoryInputs.forEach(input => input.addEventListener('change',saveRecapFilters));
+    recapSearch.addEventListener('input',saveRecapFilters);
+    document.getElementById('recap-show-all').addEventListener('click', () => {{
+      recapCategoryInputs.forEach(input => input.checked = true);
+      recapSearch.value = ''; saveRecapFilters();
+    }});
+
     const renderRecaps = (recaps) => {{
+      recapData = recaps || [];
       recapRoot.innerHTML = '';
       if (!recaps || recaps.length === 0) {{
         recapRoot.innerHTML = '<p class=""empty"">' + {Js("WebNoActiveRecapForUser")} + '</p>';
@@ -391,16 +452,18 @@ public static class WebPortalUserPage
 
       recaps.forEach(recap => {{
         const container = document.createElement('div');
+        const visibleGroups = filterRecapGroups(recap.groups);
 
-        if (!recap.groups || recap.groups.length === 0) {{
+        if (visibleGroups.length === 0) {{
           const list = document.createElement('ul');
           list.className = 'list';
           const item = document.createElement('li');
-          item.textContent = {Js("WebNoPendingItem")};
+          item.textContent = recap.groups?.some(group => group.items?.length)
+            ? {Js("WebRecapNoMatchingItems")} : {Js("WebNoPendingItem")};
           list.appendChild(item);
           container.appendChild(list);
         }} else {{
-          recap.groups.forEach(group => {{
+          visibleGroups.forEach(group => {{
             const title = document.createElement('div');
             title.className = 'group-title';
             title.textContent = 'Flag: ' + group.flagLabel;
@@ -798,14 +861,42 @@ public static class WebPortalUserPage
       }}
     }};
 
+    const aliasFilterDrafts = new Map();
+    const renderAliasFilters = entries => {{
+      const root = document.getElementById('alias-notification-filters'); root.replaceChildren();
+      if (!entries.length) {{ root.textContent = {Js("WebNoRegisteredAlias")}; return; }}
+      entries.forEach(entry => {{
+        const row = document.createElement('div'); row.className = 'action-group';
+        const label = document.createElement('label'); label.textContent = entry.alias;
+        const select = createNotificationFilterSelect(aliasFilterDrafts.get(entry.alias) ?? entry.filter);
+        select.addEventListener('change', () => aliasFilterDrafts.set(entry.alias,select.value));
+        label.appendChild(select); row.appendChild(label);
+        const save = document.createElement('button'); save.type = 'button'; save.className = 'button';
+        save.textContent = {Js("WebSaveNotificationFilter")};
+        save.addEventListener('click', async () => {{
+          save.disabled = true;
+          try {{
+            const form = new FormData(); form.set('alias',entry.alias); form.set('filter',select.value);
+            const response = await fetch(apiBase + '/alias/filter', {{method:'POST',body:form}});
+            const payload = await response.json().catch(() => ({{}}));
+            setStatus(payload.message || {Js("WebCommandError")});
+            if (response.ok) aliasFilterDrafts.delete(entry.alias);
+          }} catch {{ setStatus({Js("WebUnableToReachServer")}); }}
+          finally {{ save.disabled = false; }}
+        }});
+        row.appendChild(save); root.appendChild(row);
+      }});
+    }};
+
     const loadAliasLists = async () => {{
       addAliasSelect.innerHTML = '<option value="""">' + {Js("WebLoadingThreadAliases")} + '</option>';
       deleteAliasSelect.innerHTML = '<option value="""">' + {Js("WebLoadingYourAliases")} + '</option>';
 
       try {{
-        const [allRes, userRes] = await Promise.all([
+        const [allRes, userRes, filterRes] = await Promise.all([
           fetch(apiBase + '/aliases'),
-          fetch(apiBase + '/aliases/user')
+          fetch(apiBase + '/aliases/user'),
+          fetch(apiBase + '/alias/filters')
         ]);
 
         if (allRes.ok) {{
@@ -818,6 +909,8 @@ public static class WebPortalUserPage
           fillSpoilerAliases([]);
         }}
 
+        if (filterRes.ok) renderAliasFilters((await filterRes.json()).filters || []);
+        else document.getElementById('alias-notification-filters').textContent = {Js("WebUnableToLoadYourAliases")};
         if (userRes.ok) {{
           const payload = await userRes.json();
           const userAliases = payload.aliases || [];
@@ -947,6 +1040,7 @@ public static class WebPortalUserPage
         }} else if (!tracking.isSyncing) pendingRefreshPolls = 0;
         mySlotNames = new Set((data.receivedItems || []).map(slot => (slot.alias || '').toLocaleLowerCase()));
         renderGameStatuses(data.gameStatuses || []);
+        restoreRecapFilters(data.userId);
         renderRecaps(data.recaps || []);
         renderItems(data.receivedItems || []);
         renderHints(data.hints || []);

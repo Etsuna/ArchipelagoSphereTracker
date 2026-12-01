@@ -87,6 +87,17 @@ public sealed partial class PreparationService
         using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
             while (await reader.ReadAsync().ConfigureAwait(false))
                 participants.Add(new(reader["UserId"].ToString()!, reader["DisplayName"].ToString()!, Convert.ToInt32(reader["Ready"]) != 0));
+        var filters = new Dictionary<string,Dictionary<string,string>>(StringComparer.Ordinal);
+        using (var command = Query(connection, "SELECT UserId,Game,Flag FROM PreparationNotificationFilters WHERE PreparationId=@id", ("@id",room.Id)))
+        using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
+            while (await reader.ReadAsync().ConfigureAwait(false))
+            {
+                var user = reader.GetString(0);
+                if (!filters.TryGetValue(user, out var games)) filters[user] = games = new(StringComparer.Ordinal);
+                games[reader.GetString(1)] = reader.GetString(2);
+            }
+        participants = participants.Select(player => filters.TryGetValue(player.UserId, out var games)
+            ? player with { NotificationFilters=games } : player).ToList();
         var files = new List<PreparationFile>();
         using (var command = Query(connection, "SELECT * FROM PreparationFiles WHERE PreparationId=@id ORDER BY UserId,FileName", ("@id", room.Id)))
         using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
@@ -297,7 +308,17 @@ public sealed partial class PreparationService
                 if (document.RootNode is not YamlMappingNode mapping || !mapping.Children.TryGetValue(new YamlScalarNode("game"), out var game))
                     throw new PreparationException(Resource.PrepInvalidYaml);
                 mapping.Children.TryGetValue(new YamlScalarNode("name"), out var name);
-                return new PreparationSlot(Label(name, string.Format(Resource.PrepDefaultSlot, index + 1)), Label(game, "?"));
+                return new PreparationSlot(Label(name, string.Format(Resource.PrepDefaultSlot, index + 1)), Label(game, "?"))
+                {
+                    Games = game switch
+                    {
+                        YamlScalarNode scalar when !string.IsNullOrWhiteSpace(scalar.Value) => [scalar.Value],
+                        YamlMappingNode choices => choices.Children.Keys.OfType<YamlScalarNode>()
+                            .Select(key => key.Value).Where(value => !string.IsNullOrWhiteSpace(value))
+                            .Select(value => value!).Distinct(StringComparer.Ordinal).ToArray(),
+                        _ => []
+                    }
+                };
             }).ToArray();
         }
         catch (YamlDotNet.Core.YamlException) { throw new PreparationException(Resource.PrepInvalidYaml); }

@@ -3341,4 +3341,16 @@ You are registered, but you have not uploaded any YAML files yet. Please upload 
   <data name="PrepWebHostSessionAlreadySet" xml:space="preserve"><value>A user ID is already saved. Remove it before entering another one.</value></data>
   <data name="PrepWebHostSessionRemoved" xml:space="preserve"><value>User ID removed and timer disabled. Enter the new user ID, then confirm the deadline again.</value></data>
   <data name="PrepWebHostSessionRemoveConfirm" xml:space="preserve"><value>Remove the saved user ID? The timer will be disabled; confirm it again after entering a new user ID.</value></data>
+  <data name="WebNotificationFilters" xml:space="preserve"><value>Notification filters</value></data>
+  <data name="WebNotificationFilterHelp" xml:space="preserve"><value>Choose which item categories should not mention you. Your aliases and recaps are preserved.</value></data>
+  <data name="PrepNotificationFilterHelp" xml:space="preserve"><value>Choose a filter for each of your validated games. It will be applied when your aliases are registered automatically. None means no category is filtered.</value></data>
+  <data name="WebSaveNotificationFilter" xml:space="preserve"><value>Save filter</value></data>
+  <data name="WebNotificationFilterSaved" xml:space="preserve"><value>Notification filter saved.</value></data>
+  <data name="WebNotificationFilterInvalid" xml:space="preserve"><value>Choose a valid notification filter.</value></data>
+  <data name="WebRecapFilterHelp" xml:space="preserve"><value>Display only the items you want. Choices are saved for your account and room in this browser. No stored items or notification settings are changed.</value></data>
+  <data name="WebRecapCategories" xml:space="preserve"><value>Categories to display</value></data>
+  <data name="WebRecapUnknownCategory" xml:space="preserve"><value>Unknown category</value></data>
+  <data name="WebRecapSearch" xml:space="preserve"><value>Search for an item</value></data>
+  <data name="WebRecapShowAll" xml:space="preserve"><value>Show everything</value></data>
+  <data name="WebRecapNoMatchingItems" xml:space="preserve"><value>No items match these filters. Your stored recap is unchanged.</value></data>
 </root>

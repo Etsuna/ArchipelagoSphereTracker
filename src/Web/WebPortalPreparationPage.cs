@@ -24,7 +24,7 @@ pre {{ white-space:pre-wrap; overflow-wrap:anywhere; }} .prep-slots {{ color:var
 <p class=""status"" id=""prep-error""></p><p class=""meta"" id=""prep-validation""></p></section>
 <section class=""panel"" id=""timer-info"" hidden><h2>{T("PrepTimer")}</h2><p id=""deadline""></p><p>{T("PrepTimerPolicy")}</p></section>
 <section class=""panel""><h2>{T("PrepFiles")}</h2><p class=""meta"">{T("PrepValidationNote")}</p>
-<p class=""meta"">{T("PrepMultiUploadHelp")}</p><form id=""yaml-form""><label>{T("PrepUpload")}<input type=""file"" name=""file"" accept="".yaml,.yml,.zip"" multiple required /></label><button type=""submit"">{T("PrepUpload")}</button></form><div class=""prep-files"" id=""files""></div></section>
+<p class=""meta"">{T("PrepMultiUploadHelp")}</p><form id=""yaml-form""><label>{T("PrepUpload")}<input type=""file"" name=""file"" accept="".yaml,.yml,.zip"" multiple required /></label><button type=""submit"">{T("PrepUpload")}</button></form><div class=""prep-files"" id=""files""></div><div id=""notification-filters""></div></section>
 <section class=""panel"" id=""organizer"" hidden><h2>{T("PrepManage")}</h2><div class=""toolbar""><button data-action=""close"">{T("PrepClose")}</button><button data-action=""reopen"">{T("PrepReopen")}</button><button data-action=""remind"">{T("PrepRemind")}</button><button data-action=""test"">{T("PrepTest")}</button><button data-action=""generate"">{T("PrepGenerate")}</button><button data-action=""cancel"" class=""danger"">{T("PrepCancel")}</button></div>
 <label class=""inline-check""><input type=""checkbox"" id=""skip-balancing"" />{T("PrepSkipBalancing")}</label>
 <div class=""action-group"" id=""webhost-session"" hidden>
@@ -40,6 +40,7 @@ pre {{ white-space:pre-wrap; overflow-wrap:anywhere; }} .prep-slots {{ color:var
 <section class=""panel"" id=""generation-result"" hidden><h2>{T("PrepStateGenerated")}</h2><p>{T("PrepGenerated")}</p><a id=""archive"">{T("PrepDownload")}</a><p><a id=""hosted-room"" target=""_blank"" rel=""noopener noreferrer"">{T("PrepHostedRoom")}</a></p><button data-action=""deliver"" id=""retry-delivery"">{T("PrepRetryDelivery")}</button><button data-action=""manual-delivery"" id=""manual-delivery"">{T("PrepFinishHostingManually")}</button><p id=""tracking""></p></section>
 </main><script>
 {WebPortalTheme.PreparationCalendarScript}
+{WebPortalNotificationFilters.Script}
 const path = window.location.pathname;
 const portalIndex = path.indexOf('/portal/');
 const segments = path.substring(portalIndex + 8).split('/');
@@ -54,6 +55,7 @@ const clearWebHostError = () => {{
 }};
 webHostId.addEventListener('input', clearWebHostError);
 let current = null, busy = false, timer = null, actionBusy = false, ended = false;
+const notificationFilterDrafts = new Map();
 const element = (tag, text) => {{ const node = document.createElement(tag); node.textContent = text; return node; }};
 const render = view => {{
   const deadlineInput = document.querySelector('#timer-form [name=deadline]');
@@ -63,6 +65,7 @@ const render = view => {{
     webHostId.value = '';
     clearWebHostError();
   }}
+  if (current?.id !== view.id) notificationFilterDrafts.clear();
   current = view;
   document.getElementById('current-local-time').textContent = preparationCalendar.describe(new Date());
   document.getElementById('webhost-session').hidden = !view.webHostSessionUrl;
@@ -129,6 +132,25 @@ const render = view => {{
     files.appendChild(card);
   }});
   if (!view.files.length) files.appendChild(element('p', {Js("PrepNoFiles")}));
+  const filters = document.getElementById('notification-filters'); filters.replaceChildren();
+  if (view.notificationFilters.length) {{
+    filters.appendChild(element('h3', {Js("WebNotificationFilters")}));
+    filters.appendChild(element('p', {Js("PrepNotificationFilterHelp")}));
+    view.notificationFilters.forEach(entry => {{
+      const row = element('div',''); row.className = 'toolbar';
+      const label = element('label',entry.game);
+      const select = createNotificationFilterSelect(notificationFilterDrafts.get(entry.game) ?? entry.filter);
+      select.disabled = !view.canEdit;
+      select.addEventListener('change', () => notificationFilterDrafts.set(entry.game,select.value));
+      label.appendChild(select); row.appendChild(label);
+      const save = element('button',{Js("WebSaveNotificationFilter")}); save.type = 'button'; save.disabled = !view.canEdit;
+      save.addEventListener('click', async () => {{
+        const data = new FormData(); data.set('game',entry.game); data.set('filter',select.value);
+        if (await act('filter',data)) notificationFilterDrafts.delete(entry.game);
+      }});
+      row.appendChild(save); filters.appendChild(row);
+    }});
+  }}
   document.querySelectorAll('[data-action]').forEach(button => {{
     const action = button.dataset.action;
     if (action === 'join') button.disabled = view.isMember || view.state !== 'Open';

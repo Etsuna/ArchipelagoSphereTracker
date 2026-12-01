@@ -676,7 +676,8 @@ public static class PreparationDiscord
         }
         var target = room.TrackInThread == true ? await GetOrCreateTrackingThreadAsync(room, channel) : channel;
         var tracking = await UrlClass.AddUrlFromSetupAsync(new(url,room.Title,"Channel",false,"5m",null,
-            PreparedSlotOwners:hosting.SlotOwners),target.Id.ToString(),room.GuildId,target);
+            PreparedSlotOwners:hosting.SlotOwners,
+            PreparedNotificationFilters:room.Participants.ToDictionary(player => player.UserId,player => player.NotificationFilters)),target.Id.ToString(),room.GuildId,target);
         if (!tracking.Success || tracking.TrackingChannelId != target.Id.ToString())
             throw new PreparationException(tracking.Message);
         await service.SaveHostedTrackingAsync(room,tracking.TrackingChannelId,tracking.PreparedAliases > 0);

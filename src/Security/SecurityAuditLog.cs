@@ -38,7 +38,8 @@ public enum SecurityAuditAction
     GuildManagerRevoke,
     ArchipelagoAccessDeny,
     ArchipelagoAccessRestore,
-    InstanceCleanup
+    InstanceCleanup,
+    AliasFilterUpdate
 }
 
 public sealed record SecurityAuditEntry(

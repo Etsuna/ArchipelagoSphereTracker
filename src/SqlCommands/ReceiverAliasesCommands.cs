@@ -210,8 +210,28 @@ public static class ReceiverAliasesCommands
     }
 
     // ==========================
-    // 🎯 INSERT RECEIVER ALIAS  (WRITE)
-    // ==========================   
+    // 🎯 UPDATE OWN RECEIVER FILTER (WRITE)
+    // ==========================
+    public static Task<bool> UpdateReceiverFilterForUserAsync(string guildId, string channelId, string receiver, string userId, string flag)
+    {
+        if (!AliasNotificationFilter.TryNormalize(flag, out var normalized))
+            throw new ArgumentException("Invalid notification filter.", nameof(flag));
+        return Db.WriteAsync(async connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                UPDATE ReceiverAliasesTable SET Flag=@Flag
+                WHERE GuildId=@GuildId AND ChannelId=@ChannelId AND Receiver=@Receiver AND UserId=@UserId;
+                """;
+            command.Parameters.AddWithValue("@GuildId",guildId);
+            command.Parameters.AddWithValue("@ChannelId",channelId);
+            command.Parameters.AddWithValue("@Receiver",receiver);
+            command.Parameters.AddWithValue("@UserId",userId);
+            command.Parameters.AddWithValue("@Flag",normalized);
+            return await command.ExecuteNonQueryAsync().ConfigureAwait(false) > 0;
+        });
+    }
+
     public static async Task<bool> InsertReceiverAlias(string guildId, string channelId, string receiver, string userId, string flag)
     {
         return await Db.WriteAsync(async conn =>
