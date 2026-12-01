@@ -2,6 +2,19 @@
 
 public static class AliasChoicesCommands
 {
+    public static async Task<Dictionary<string,string>> GetGamesForAliasesAsync(string guildId, string channelId)
+    {
+        var games = new Dictionary<string,string>(StringComparer.Ordinal);
+        await using var connection = await Db.OpenReadAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Alias,Game FROM TrackingSlots WHERE GuildId=@Guild AND ChannelId=@Channel ORDER BY Slot;";
+        command.Parameters.AddWithValue("@Guild",guildId);
+        command.Parameters.AddWithValue("@Channel",channelId);
+        using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync()) games.TryAdd(reader.GetString(0),reader.GetString(1));
+        return games;
+    }
+
     public static async Task<string?> GetGameForAliasAsync(
         string guildId,
         string channelId,

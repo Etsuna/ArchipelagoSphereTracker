@@ -12,7 +12,11 @@ public static class PortalAliasFilters
             var actor = await resolve(guild, channel, token);
             if (actor == null) return Results.NotFound();
             var filters = await ReceiverAliasesCommands.GetReceiverFiltersForUserAsync(guild, channel, actor.UserId);
-            return Results.Ok(new { filters = filters.Select(filter => new { alias = filter.Receiver, filter = filter.Flag }) });
+            var games = await AliasChoicesCommands.GetGamesForAliasesAsync(guild,channel);
+            return Results.Ok(new { filters = filters.Select(filter => new
+            {
+                alias = filter.Receiver, game = games.GetValueOrDefault(filter.Receiver), filter = filter.Flag
+            }) });
         });
         app.MapPost(route + "/filter", async (string guild, string channel, string token, HttpRequest request) =>
         {

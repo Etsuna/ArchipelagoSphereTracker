@@ -137,8 +137,9 @@ const render = view => {{
     filters.appendChild(element('h3', {Js("WebNotificationFilters")}));
     filters.appendChild(element('p', {Js("PrepNotificationFilterHelp")}));
     view.notificationFilters.forEach(entry => {{
-      const row = element('div',''); row.className = 'toolbar';
-      const label = element('label',entry.game);
+      const row = element('div',''); row.className = 'prep-file';
+      row.appendChild(element('h3',entry.game));
+      const label = element('label',{Js("WebNotificationFilters")});
       const select = createNotificationFilterSelect(notificationFilterDrafts.get(entry.game) ?? entry.filter);
       select.disabled = !view.canEdit;
       select.addEventListener('change', () => notificationFilterDrafts.set(entry.game,select.value));

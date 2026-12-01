@@ -107,7 +107,7 @@ public static class WebPortalUserPage
             <option value=""16"">{T("Trap")}</option>
             <option value=""17"">{T("Filler")} + {T("Trap")}</option>
             <option value=""21"">{T("Filler")} + {T("Trap")} + {T("Useful")}</option>
-            <option value=""27"">{T("Filler")} + {T("Trap")} + {T("Useful")} + {T("Required")}</option>
+            <option value=""29"">{T("Filler")} + {T("Trap")} + {T("Useful")} + {T("Required")}</option>
             <option value=""31"">{T("Filler")} + {T("Trap")} + {T("Useful")} + {T("Required")} + {T("Progression")}</option>
         </select>
           <button class=""button"" id=""add-alias-button"">{T("WebAddSelectedAlias")}</button>
@@ -866,8 +866,9 @@ public static class WebPortalUserPage
       const root = document.getElementById('alias-notification-filters'); root.replaceChildren();
       if (!entries.length) {{ root.textContent = {Js("WebNoRegisteredAlias")}; return; }}
       entries.forEach(entry => {{
-        const row = document.createElement('div'); row.className = 'action-group';
-        const label = document.createElement('label'); label.textContent = entry.alias;
+        const row = document.createElement('div'); row.className = 'alias-card action-group';
+        const title = document.createElement('h3'); title.textContent = entry.game || entry.alias; row.appendChild(title);
+        const label = document.createElement('label'); label.textContent = entry.game ? entry.alias : {Js("WebNotificationFilters")};
         const select = createNotificationFilterSelect(aliasFilterDrafts.get(entry.alias) ?? entry.filter);
         select.addEventListener('change', () => aliasFilterDrafts.set(entry.alias,select.value));
         label.appendChild(select); row.appendChild(label);

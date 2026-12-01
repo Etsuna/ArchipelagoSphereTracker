@@ -113,6 +113,9 @@ public sealed class NotificationFilterPortalTests
         using var scope = new TestDatabaseScope();
         await ReceiverAliasesCommands.InsertReceiverAlias("g","tracking","Shared","alice","0");
         await ReceiverAliasesCommands.InsertReceiverAlias("g","tracking","Shared","bob","31");
+        await ReceiverAliasesCommands.InsertReceiverAlias("g","tracking","AliceTwo","alice","21");
+        await AliasChoicesCommands.AddOrReplaceAliasChoiceAsync("g","tracking",[(1,"Shared","Game A"),(2,"AliceTwo","Game B")]);
+        await AliasChoicesCommands.AddOrReplaceAliasChoiceAsync("other-guild","other-room",[(1,"Shared","Unrelated game")]);
         await RecapListCommands.AddOrEditRecapListAsync("g","tracking","alice","Shared");
         await RecapListCommands.AddOrEditRecapListItemsAsync("g","tracking","alice","Shared",new List<DisplayedItem>{new() {Item="Existing Item"}});
         var before = await ReceiverAliasesCommands.GetUserAliasesWithItemsAsync("g","tracking","alice");
@@ -138,11 +141,35 @@ public sealed class NotificationFilterPortalTests
             var after = await ReceiverAliasesCommands.GetUserAliasesWithItemsAsync("g","tracking","alice");
             Assert.Equal(before["Shared"],after["Shared"]);
             using var view = JsonDocument.Parse(await http.GetStringAsync(Route("alice")+"/filters"));
-            var entry = Assert.Single(view.RootElement.GetProperty("filters").EnumerateArray());
-            Assert.Equal("Shared",entry.GetProperty("alias").GetString());
+            var entries = view.RootElement.GetProperty("filters").EnumerateArray().ToArray();
+            Assert.Equal(2,entries.Length);
+            var entry = Assert.Single(entries,item => item.GetProperty("alias").GetString()=="Shared");
+            Assert.Equal("Game A",entry.GetProperty("game").GetString());
             Assert.Equal("17",entry.GetProperty("filter").GetString());
+            var otherGame = Assert.Single(entries,item => item.GetProperty("alias").GetString()=="AliceTwo");
+            Assert.Equal("Game B",otherGame.GetProperty("game").GetString());
+            Assert.Equal("21",otherGame.GetProperty("filter").GetString());
         }
         finally { await app.StopAsync(); }
+    }
+
+    [Fact]
+    public async Task A_players_preparation_games_keep_independent_filters_after_restart()
+    {
+        using var scope = new TestDatabaseScope();
+        var service = Service(scope);
+        await service.CreateAsync("g","parent","prep","owner","Preparation",false);
+        await Upload(service,"alice");
+        await service.UploadAsync("g","prep","alice","other.yaml",Yaml.Replace("Hollow Knight","Other Game"));
+        await service.WaitForJobsAsync();
+        await service.SetNotificationFilterAsync("g","prep","alice","Hollow Knight","17");
+        await service.SetNotificationFilterAsync("g","prep","alice","Other Game","21");
+        await service.SetNotificationFilterAsync("g","prep","alice","Hollow Knight","1");
+        var room = (await Service(scope).GetAsync("g","prep"))!;
+        var filters = Assert.Single(room.Participants).NotificationFilters;
+        Assert.Equal(2,filters.Count);
+        Assert.Equal("1",filters["Hollow Knight"]);
+        Assert.Equal("21",filters["Other Game"]);
     }
 
     [Fact]

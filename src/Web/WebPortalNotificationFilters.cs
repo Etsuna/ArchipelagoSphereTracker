@@ -15,8 +15,14 @@ public static class WebPortalNotificationFilters
                 const notificationFilterLabels = {{JsonSerializer.Serialize(labels)}};
                 const createNotificationFilterSelect = value => {
                   const select = document.createElement('select');
-                  const current = Number(value || '0');
-                  notificationFilterLabels.forEach((label, flag) => {
+                  const stored = Number(value || '0');
+                  const current = Number.isInteger(stored) && stored >= 0 && stored <= 31 ? stored : 0;
+                  const presets = [0,1,16,17,21,29,31];
+                  // Keep an existing custom selection available without listing
+                  // every possible combination in every game's menu.
+                  const choices = presets.includes(current) ? presets : [...presets,current];
+                  choices.forEach(flag => {
+                    const label = notificationFilterLabels[flag];
                     const option = document.createElement('option');
                     option.value = String(flag); option.textContent = label;
                     select.appendChild(option);
